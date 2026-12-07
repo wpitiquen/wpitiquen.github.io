@@ -120,3 +120,21 @@ node test/e2e-static.js          # edit → publish → static build → browse,
 4. One server process (file storage is not shared across multiple instances).
 5. System font stacks only, to avoid third-party font requests.
 6. Images are stored as uploaded (minus metadata); no automatic resizing.
+
+## Your own domain (no "github" in the address)
+
+1. Buy a domain from any registrar (Cloudflare, Porkbun, Namecheap, Squarespace Domains, GoDaddy…), about $10–15/year.
+2. Optional but recommended: verify it at https://github.com/settings/pages (add the TXT record GitHub shows). This stops anyone else from claiming it on GitHub.
+3. In the editor, **Site settings → Your web address**, type the domain. The card shows the exact DNS records to add:
+
+   | Type | Name | Value |
+   |---|---|---|
+   | A | @ | 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153 (four records) |
+   | AAAA | @ | 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153, 2606:50c0:8003::153 (four records) |
+   | CNAME | www | `<your-github-username>.github.io` |
+
+   Registrar notes: in **Cloudflare** set the records to "DNS only" (grey cloud) until HTTPS is working. **Namecheap**: Advanced DNS tab, Host `@`. **Porkbun / GoDaddy / Squarespace**: DNS settings, leave the host empty or `@` for the root. Remove any "parking" or forwarding records the registrar added.
+4. **Publish**, **Push to GitHub**, then run `npm run connect-domain` (add `-- --wait` to keep checking). It sets the domain on GitHub Pages and turns on "Enforce HTTPS" once the certificate is ready (minutes, up to 24 h).
+
+With a domain set, the build always serves from the root, writes a `CNAME` file, a `sitemap.xml` with your domain, and canonical links on every page.
+Source: [GitHub Docs: managing a custom domain](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).

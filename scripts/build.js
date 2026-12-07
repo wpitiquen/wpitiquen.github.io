@@ -25,6 +25,8 @@ if (!fs.existsSync(pubFile)) {
 }
 const published = JSON.parse(fs.readFileSync(pubFile, 'utf8'));
 const content = cleanContent(published.content); // re-validate: the build never trusts the file blindly
+// A custom domain always serves the site from the root.
+if (content.settings.customDomain && BASE) { console.log(`Custom domain ${content.settings.customDomain} set: building for the root path.`); BASE = ''; }
 const version = (published.publishedAt || '').replace(/\D/g, '').slice(0, 14) || Date.now().toString(36);
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -48,7 +50,13 @@ for (const p of content.projects.filter((x) => !x.hidden)) {
 }
 write('404.html', render.renderNotFound(ctx('/404')));
 write('theme.css', render.themeCss(content));
-write('robots.txt', 'User-agent: *\nAllow: /\n');
+const domain = content.settings.customDomain;
+if (domain) {
+  write('CNAME', domain + '\n'); // used by most static hosts; GitHub Actions deploys set the domain in repo settings instead
+  const urls = ['/', ...content.pages.filter((p) => p.slug).map((p) => `/${p.slug}/`), ...content.projects.filter((p) => !p.hidden).map((p) => `/work/${p.slug}/`)];
+  write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>https://${domain}${u}</loc></url>`).join('')}</urlset>\n`);
+}
+write('robots.txt', `User-agent: *\nAllow: /\n${domain ? `Sitemap: https://${domain}/sitemap.xml\n` : ''}`);
 write('.nojekyll', '');
 
 fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true });

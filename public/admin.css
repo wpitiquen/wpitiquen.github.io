@@ -133,3 +133,7 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--accent); }
 .pill.good { color: var(--ok); border-color: var(--ok); }
 .pill.bad { color: var(--danger); border-color: var(--danger); }
 .span-all { grid-column: 1 / -1; margin: 0; }
+.dns-table { border-collapse: collapse; font-size: .85rem; margin: .25rem 0 .75rem; }
+.dns-table th, .dns-table td { text-align: left; padding: .3rem .9rem .3rem 0; border-bottom: 1px solid var(--line); }
+.dns-table code { font-size: .85rem; }
+#domain-setup { margin-bottom: 1.5rem; }

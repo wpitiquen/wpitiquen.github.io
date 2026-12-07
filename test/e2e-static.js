@@ -46,7 +46,12 @@ const ok = (c, m) => { if (!c) { fails++; console.log('✗ FAIL:', m); } else co
   ok((await page.textContent('#contact-form-setup .pill')) === 'Not valid yet', 'non-https form address flagged');
   await page.fill('#contact-form-setup input', 'https://formspree.io/f/testform1');
   ok((await page.textContent('#contact-form-setup .pill')) === 'On after you publish', 'form address accepted');
+  await page.fill('#domain-setup input', 'https://MyName.Design/');
+  await page.press('#domain-setup input', 'Tab');
+  ok((await page.inputValue('#domain-setup input')) === 'myname.design', 'domain normalised');
+  ok((await page.$$('#domain-setup .dns-table tbody tr')).length === 9, 'DNS records listed for root domain');
   await page.screenshot({ path: path.join(OUT, 's0-settings.png') });
+  await page.fill('#domain-setup input', ''); // keep sub-path build for the rest of this test
 
   // design
   await page.click('.side button:has-text("Design")');

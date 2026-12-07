@@ -67,3 +67,11 @@ test('static contact form is hidden without a form service and never posts to ht
   const c2 = cleanContent({ ...c, settings: { ...c.settings, formEndpoint: 'http://insecure.example' } });
   assert.strictEqual(c2.settings.formEndpoint, '');
 });
+
+test('custom domain is validated and never a github.io address', () => {
+  const { cleanDomain } = require('../lib/content');
+  assert.strictEqual(cleanDomain('https://YourName.com/'), 'yourname.com');
+  assert.strictEqual(cleanDomain('x.github.io'), '');
+  assert.strictEqual(cleanDomain('not a domain'), '');
+  assert.strictEqual(cleanDomain('evil.com"><script>'), '');
+});

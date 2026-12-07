@@ -493,7 +493,7 @@
       field('Repeat new password', pwInput(pw, 'confirm', 'new-password')),
       h('div', { class: 'span2 row' }, h('button', { class: 'btn', type: 'submit', text: 'Change password' }), pwMsg));
 
-    put(...title('Site settings'), contactFormCard(s),
+    put(...title('Site settings'), domainCard(s), contactFormCard(s),
       h('div', { class: 'card grid2' },
         field('Site title / your name', textInput(s, 'siteTitle', { max: 80 }), 'Shown in the header and browser tab.'),
         field('Tagline', textInput(s, 'tagline', { max: 160 }), 'Shown under the title on the home page.'),
@@ -502,6 +502,38 @@
       h('h2', { text: 'Footer links' }), h('p', { class: 'muted', text: 'Social or external links. Your email address is never shown; visitors use the contact form.' }), h('div', { class: 'card' }, socialBox),
       h('h2', { text: 'Password' }), pwForm);
   }
+  // Custom web address (e.g. yourname.com) for the live site.
+  function domainCard(s) {
+    S.ghUser = (S.git && S.git.owner) || 'your-github-username';
+    const pill = h('span', { class: 'pill' });
+    const dnsBox = h('div', { class: 'dns' });
+    const clean = (v) => String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    const valid = (d) => /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d) && !/github\.io$/.test(d);
+    const input = textInput(s, 'customDomain', { max: 253, placeholder: 'yourname.com', spellcheck: false, onInput: check,
+      onBlur: (el) => { const d = clean(el.value); if (d !== el.value) { el.value = d; s.customDomain = d; changed(); check(); } } });
+    function row(type, name, value) { return h('tr', null, h('td', { text: type }), h('td', { text: name }), h('td', null, h('code', { text: value }))); }
+    function check() {
+      const d = clean(s.customDomain);
+      dnsBox.textContent = '';
+      if (!d) { pill.textContent = 'Not set'; pill.className = 'pill'; return; }
+      if (!valid(d)) { pill.textContent = 'Not valid yet'; pill.className = 'pill bad'; dnsBox.append(h('p', { class: 'help', text: 'Type just the domain, like yourname.com (no https://, no slashes).' })); return; }
+      pill.textContent = 'Set: connect it after publishing'; pill.className = 'pill good';
+      const apex = d.split('.').length === 2;
+      const rows = apex
+        ? ['185.199.108.153', '185.199.109.153', '185.199.110.153', '185.199.111.153'].map((ip) => row('A', '@', ip))
+          .concat(['2606:50c0:8000::153', '2606:50c0:8001::153', '2606:50c0:8002::153', '2606:50c0:8003::153'].map((ip) => row('AAAA', '@', ip)), [row('CNAME', 'www', S.ghUser + '.github.io')])
+        : [row('CNAME', d.split('.')[0], S.ghUser + '.github.io')];
+      dnsBox.append(h('p', { class: 'help', text: 'At the company you bought the domain from, add these DNS records (delete any old A/AAAA records on "@" first):' }),
+        h('table', { class: 'dns-table' }, h('thead', null, h('tr', null, h('th', { text: 'Type' }), h('th', { text: 'Name' }), h('th', { text: 'Value' }))), h('tbody', null, rows)),
+        h('p', { class: 'help', text: 'Then press Publish and Push to GitHub, and run "npm run connect-domain" in Terminal. It links the domain on GitHub and turns on HTTPS once DNS is ready (minutes to a few hours).' }));
+    }
+    check();
+    return h('section', { class: 'card contact-setup', id: 'domain-setup' },
+      h('div', { class: 'row' }, h('h2', { text: 'Your web address' }), pill),
+      h('p', { class: 'muted', text: 'Use your own domain (about $10 to $15 a year from any registrar) so the address has no hosting company name in it.' }),
+      field('Domain', input), dnsBox);
+  }
+
   // Contact form for the live GitHub Pages site. Pages can't receive messages, so the form sends to a
   // form service the owner chooses (Formspree is free for small sites). Empty = form hidden on the live site.
   function contactFormCard(s) {

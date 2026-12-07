@@ -16,7 +16,10 @@
   };
   window.addEventListener('pagereveal', function (e) { quiet(e.viewTransition); });
   window.addEventListener('pageswap', function (e) { quiet(e.viewTransition); });
-  document.addEventListener('submit', function () { doc.classList.add('submitting'); });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason;
+    if (r && /Transition was (aborted|skipped)/i.test(String(r.message || ''))) e.preventDefault();
+  });
 
   // ---- mobile menu ----
   var nav = document.querySelector('.site-nav');
