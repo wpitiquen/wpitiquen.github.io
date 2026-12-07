@@ -126,3 +126,10 @@ input.sr-only:focus-visible + .dropzone { outline: 2px solid var(--accent); }
 .ml-items li { display: flex; gap: .75rem; align-items: center; }
 .ml-items img { width: 4rem; height: 3rem; object-fit: cover; border-radius: .3rem; background: var(--bg); flex: none; }
 .ml-items input { flex: 1; font: inherit; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: .4rem; }
+.contact-setup { margin-bottom: 1.5rem; border-color: #c9d4fb; }
+.contact-setup h2 { margin: 0; }
+.contact-setup .row { justify-content: space-between; }
+.steps { margin: .5rem 0 1rem; padding-left: 1.25rem; display: grid; gap: .35rem; }
+.pill.good { color: var(--ok); border-color: var(--ok); }
+.pill.bad { color: var(--danger); border-color: var(--danger); }
+.span-all { grid-column: 1 / -1; margin: 0; }

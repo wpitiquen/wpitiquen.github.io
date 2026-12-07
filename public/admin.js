@@ -308,6 +308,11 @@
           if (f.type === 'url') return field(f.label, textInput(b, k, { max: 500, placeholder: 'https://…', spellcheck: false }));
           return field(f.label, textInput(b, k, { max: f.max }), f.help);
         });
+        if (b.type === 'contactForm') {
+          const on = !!(S.content.settings.formEndpoint || '').trim();
+          fields.unshift(h('p', { class: 'help span-all' }, on ? 'Live site: the form sends to your form service. ' : 'Live site: hidden until you connect a form service. ',
+            h('button', { type: 'button', class: 'link strong', text: 'Contact form settings', onclick: () => { go('settings'); const el = document.getElementById('contact-form-setup'); if (el) el.scrollIntoView(); } })));
+        }
         const card = h('div', { class: 'block-card', 'data-id': b.id },
           h('div', { class: 'block-head' },
             h('span', { class: 'block-type', text: def.label }),
@@ -336,7 +341,8 @@
     const map = { pages: v.id ? pageEdit : pageList, projects: v.id ? projectEdit : projectList, design, settings, media: mediaSection, messages, versions };
     (map[v.section] || pageList)();
   }
-  const title = (t, sub) => [h('h1', { text: t }), sub ? h('p', { class: 'sub', text: sub }) : null];
+  const put = (...xs) => mainEl.append(...xs.filter((x) => x !== null && x !== undefined && x !== false));
+  const title = (t, sub) => [h('h1', { text: t }), sub ? h('p', { class: 'sub', text: sub }) : null].filter(Boolean);
 
   function pageList() {
     const pages = S.content.pages;
@@ -354,7 +360,7 @@
           } })))));
     }
     draw();
-    mainEl.append(...title('Pages', 'Menu order follows this list. Home, Work, About and Contact are built in and can be hidden but not deleted.'), list,
+    put(...title('Pages', 'Menu order follows this list. Home, Work, About and Contact are built in and can be hidden but not deleted.'), list,
       h('button', { type: 'button', class: 'btn primary', text: '+ New page', onclick: () => {
         const p = { id: rid('p'), core: false, title: 'New page', slug: 'new-page-' + rid('').slice(0, 4), showInNav: true, seoDescription: '', blocks: [newBlock('heading'), newBlock('text')] };
         p.blocks[0].text = 'New page'; p.blocks[0].level = '1';
@@ -373,7 +379,7 @@
   function pageEdit() {
     const p = S.content.pages.find((x) => x.id === S.view.id);
     if (!p) return go('pages');
-    mainEl.append(
+    put(
       h('p', { class: 'crumbs' }, h('button', { type: 'button', class: 'link', text: '← All pages', onclick: () => go('pages') })),
       ...title(p.title || 'Untitled page'),
       h('div', { class: 'card grid2' },
@@ -403,7 +409,7 @@
           } })))));
     }
     draw();
-    mainEl.append(...title('Projects', 'The order here is the order on the site.'), list,
+    put(...title('Projects', 'The order here is the order on the site.'), list,
       h('button', { type: 'button', class: 'btn primary', text: '+ New project', onclick: () => {
         const p = { id: rid('w'), title: 'Untitled project', slug: 'project-' + rid('').slice(0, 6), year: '', summary: '', tags: [], cover: '', featured: false, hidden: true, blocks: [] };
         items.unshift(p); changed(); go('projects', p.id);
@@ -416,7 +422,7 @@
     const tagsHolder = { tags: (p.tags || []).join(', ') };
     const tags = textInput(tagsHolder, 'tags', { max: 400, onInput: (v) => { p.tags = v.split(',').map((t) => t.trim()).filter(Boolean); } });
     const heading = h('h1', { text: p.title });
-    mainEl.append(
+    put(
       h('p', { class: 'crumbs' }, h('button', { type: 'button', class: 'link', text: '← All projects', onclick: () => go('projects') })),
       heading,
       h('div', { class: 'card grid2' },
@@ -436,7 +442,7 @@
     const t = S.content.settings.theme;
     const color = h('input', { type: 'color', value: t.accent });
     color.addEventListener('input', () => { t.accent = color.value; changed(); });
-    mainEl.append(...title('Design', 'Neutral by default. Animation and experimental styles can be added later as new block types.'),
+    put(...title('Design', 'Neutral by default. Animation and experimental styles can be added later as new block types.'),
       h('div', { class: 'card grid2' },
         field('Colour mode', selectInput(t, 'mode', ['light', 'dark', 'auto'], ['Light', 'Dark', 'Follow visitor\'s device'])),
         field('Accent colour', color),
@@ -487,16 +493,36 @@
       field('Repeat new password', pwInput(pw, 'confirm', 'new-password')),
       h('div', { class: 'span2 row' }, h('button', { class: 'btn', type: 'submit', text: 'Change password' }), pwMsg));
 
-    mainEl.append(...title('Site settings'),
+    put(...title('Site settings'), contactFormCard(s),
       h('div', { class: 'card grid2' },
         field('Site title / your name', textInput(s, 'siteTitle', { max: 80 }), 'Shown in the header and browser tab.'),
         field('Tagline', textInput(s, 'tagline', { max: 160 }), 'Shown under the title on the home page.'),
         h('div', { class: 'span2' }, field('Site description (for search engines)', textInput(s, 'description', { max: 300, multiline: true, rows: 2 }))),
-        field('Footer text', textInput(s, 'footerText', { max: 200 }), 'Leave empty for "© year + site title".'),
-        h('div', { class: 'span2' }, field('Contact form service URL (only for GitHub Pages)', textInput(s, 'formEndpoint', { max: 300, placeholder: 'https://…', spellcheck: false }),
-          'GitHub Pages has no server, so it cannot receive messages. Paste a form service address (for example Formspree) to turn the contact form on there; leave empty to hide the form on GitHub Pages. Messages then go to that service, not this inbox.'))),
+        field('Footer text', textInput(s, 'footerText', { max: 200 }), 'Leave empty for "© year + site title".')),
       h('h2', { text: 'Footer links' }), h('p', { class: 'muted', text: 'Social or external links. Your email address is never shown; visitors use the contact form.' }), h('div', { class: 'card' }, socialBox),
       h('h2', { text: 'Password' }), pwForm);
+  }
+  // Contact form for the live GitHub Pages site. Pages can't receive messages, so the form sends to a
+  // form service the owner chooses (Formspree is free for small sites). Empty = form hidden on the live site.
+  function contactFormCard(s) {
+    const pill = h('span', { class: 'pill' });
+    const msg = h('p', { class: 'help', role: 'status' });
+    const input = textInput(s, 'formEndpoint', { max: 300, placeholder: 'https://formspree.io/f/xxxxxxxx', spellcheck: false, onInput: check });
+    function check() {
+      const v = (s.formEndpoint || '').trim();
+      if (!v) { pill.textContent = 'Off: hidden on the live site'; pill.className = 'pill'; msg.textContent = ''; }
+      else if (!/^https:\/\/[^\s<>"']+$/i.test(v)) { pill.textContent = 'Not valid yet'; pill.className = 'pill bad'; msg.textContent = 'The address must start with https:// and have no spaces.'; }
+      else { pill.textContent = 'On after you publish'; pill.className = 'pill good'; msg.textContent = 'Messages will be sent to that service, which emails them to you. Your email address is never shown on the site.'; }
+    }
+    check();
+    return h('section', { class: 'card contact-setup', id: 'contact-form-setup' },
+      h('div', { class: 'row' }, h('h2', { text: 'Contact form on your live site' }), pill),
+      h('p', { class: 'muted', text: 'GitHub Pages only serves files, so it can\'t receive messages itself. Connect a form service and the Contact form block appears on your live site.' }),
+      h('ol', { class: 'steps' },
+        h('li', null, 'Create a free account at ', h('a', { href: 'https://formspree.io', target: '_blank', rel: 'noopener noreferrer', text: 'formspree.io' }), ' with the email where you want messages.'),
+        h('li', { text: 'Create a new form and copy its endpoint. It looks like https://formspree.io/f/abcdwxyz.' }),
+        h('li', { text: 'Paste it below, then press Publish and Push to GitHub.' })),
+      field('Form service address', input), msg);
   }
   function pwInput(obj, key, ac) {
     const el = h('input', { type: 'password', autocomplete: ac, maxlength: 256, required: true });
@@ -542,7 +568,7 @@
             try { await api('DELETE', '/media/' + encodeURIComponent(m.name)); load(); } catch (e) { toast(e.message, 'err'); }
           } })))));
     }
-    mainEl.append(...title('Media', 'Images you upload can be used in Image blocks and as project covers.'), uploader(() => { load(); toast('Uploaded', 'ok'); }), grid);
+    put(...title('Media', 'Images you upload can be used in Image blocks and as project covers.'), uploader(() => { load(); toast('Uploaded', 'ok'); }), grid);
     load().catch((e) => toast(e.message, 'err'));
   }
   async function pickMedia() {
@@ -568,7 +594,7 @@
   // ---------- messages ----------
   async function messages() {
     const list = h('ul', { class: 'messages' });
-    mainEl.append(...title('Messages', 'Sent through your contact form. Messages with many links are marked as likely spam.'), list);
+    put(...title('Messages', 'Sent through your contact form. Messages with many links are marked as likely spam.'), list);
     async function load() {
       const items = await api('GET', '/messages');
       S.unread = items.filter((m) => !m.read && !m.spam).length; renderNav();
@@ -591,7 +617,7 @@
   // ---------- versions ----------
   async function versions() {
     const list = h('ul', { class: 'rows' });
-    mainEl.append(...title('Versions', 'Every publish is saved. Restoring copies that version into your draft; nothing goes live until you publish.'),
+    put(...title('Versions', 'Every publish is saved. Restoring copies that version into your draft; nothing goes live until you publish.'),
       h('div', { class: 'card row' }, h('span', { class: 'grow', text: S.dirty ? 'Your draft has unpublished changes.' : 'Your draft matches the live site.' }),
         h('button', { type: 'button', class: 'btn danger', text: 'Discard draft changes', disabled: !S.dirty, onclick: async () => {
           if (!(await confirmDialog('Discard draft changes?', 'Your draft goes back to what is live now.', 'Discard', true))) return;

@@ -41,6 +41,12 @@ const ok = (c, m) => { if (!c) { fails++; console.log('✗ FAIL:', m); } else co
   // settings
   await page.click('.side button:has-text("Site settings")');
   await page.fill('.field:has-text("Site title") input', 'Studio Test');
+  ok((await page.textContent('#contact-form-setup .pill')).includes('Off'), 'contact form setup card shows Off');
+  await page.fill('#contact-form-setup input', 'http://bad');
+  ok((await page.textContent('#contact-form-setup .pill')) === 'Not valid yet', 'non-https form address flagged');
+  await page.fill('#contact-form-setup input', 'https://formspree.io/f/testform1');
+  ok((await page.textContent('#contact-form-setup .pill')) === 'On after you publish', 'form address accepted');
+  await page.screenshot({ path: path.join(OUT, 's0-settings.png') });
 
   // design
   await page.click('.side button:has-text("Design")');
@@ -131,9 +137,12 @@ const ok = (c, m) => { if (!c) { fails++; console.log('✗ FAIL:', m); } else co
     ok((await page.$$eval('.more .card-title', (e) => e.map((x) => x.textContent)))[0] === 'Gamma', '"More projects" lists same category first');
     await shot('s5-static-project');
 
-    // contact page: no form without a form service
+    // contact page: form posts to the configured form service, with its honeypot field
     await page.goto(S + 'contact/');
-    ok(!(await page.$('form')), 'static contact page has no broken form');
+    ok((await page.getAttribute('form.b-contact', 'action')) === 'https://formspree.io/f/testform1', 'static contact form posts to form service');
+    ok(!!(await page.$('input[name=_gotcha]')) && !(await page.$('input[name=_t]')), 'form service honeypot present, no server token');
+    const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+    ok(csp.includes("form-action 'self' https://formspree.io"), 'CSP allows posting only to the form service');
 
     // crawl every internal link
     const seen = new Set(); const q = [S];
@@ -143,7 +152,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('✗ FAIL:', m); } else co
       const hrefs = await page.$$eval('a[href^="/"]', (as) => as.map((a) => a.href.split('#')[0]));
       hrefs.forEach((h) => { if (h.startsWith(S) && !seen.has(h)) q.push(h); });
       const assets = await page.$$eval('img[src], link[href], script[src]', (els) => els.map((e) => e.src || e.href));
-      for (const a of assets) { if (!seen.has(a)) { seen.add(a); const rr = await ctx.request.get(a); if (rr.status() !== 200) ok(false, `asset ${a} → ${rr.status()}`); } }
+      for (const a of assets.filter((x) => x.startsWith('http'))) { if (!seen.has(a)) { seen.add(a); const rr = await ctx.request.get(a); if (rr.status() !== 200) ok(false, `asset ${a} → ${rr.status()}`); } }
     }
 
     // mobile + reduced motion
