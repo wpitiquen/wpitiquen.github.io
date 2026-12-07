@@ -1,0 +1,114 @@
+{
+  "publishedAt": null,
+  "content": {
+    "settings": {
+      "siteTitle": "",
+      "tagline": "",
+      "description": "",
+      "footerText": "",
+      "formEndpoint": "",
+      "social": [],
+      "theme": {
+        "mode": "light",
+        "font": "sans",
+        "width": "regular",
+        "headerLayout": "split",
+        "gridGap": "regular",
+        "motion": "subtle",
+        "entrance": "rise",
+        "cardStyle": "below",
+        "cardRatio": "4x3",
+        "transitions": "fade",
+        "accent": "#2f5bea"
+      }
+    },
+    "pages": [
+      {
+        "id": "home",
+        "core": true,
+        "title": "Home",
+        "slug": "",
+        "showInNav": false,
+        "seoDescription": "",
+        "blocks": [
+          {
+            "id": "b000000000001",
+            "type": "projectGrid",
+            "featuredOnly": false,
+            "columns": "3",
+            "limit": 0,
+            "emptyText": "No projects yet."
+          }
+        ]
+      },
+      {
+        "id": "work",
+        "core": true,
+        "title": "Work",
+        "slug": "work",
+        "showInNav": true,
+        "seoDescription": "",
+        "blocks": [
+          {
+            "id": "b000000000002",
+            "type": "heading",
+            "text": "Work",
+            "level": "1"
+          },
+          {
+            "id": "b000000000003",
+            "type": "projectGrid",
+            "featuredOnly": false,
+            "columns": "3",
+            "limit": 0,
+            "emptyText": "No projects yet."
+          }
+        ]
+      },
+      {
+        "id": "about",
+        "core": true,
+        "title": "About",
+        "slug": "about",
+        "showInNav": true,
+        "seoDescription": "",
+        "blocks": [
+          {
+            "id": "b000000000004",
+            "type": "heading",
+            "text": "About",
+            "level": "1"
+          },
+          {
+            "id": "b000000000005",
+            "type": "text",
+            "text": ""
+          }
+        ]
+      },
+      {
+        "id": "contact",
+        "core": true,
+        "title": "Contact",
+        "slug": "contact",
+        "showInNav": true,
+        "seoDescription": "",
+        "blocks": [
+          {
+            "id": "b000000000006",
+            "type": "heading",
+            "text": "Contact",
+            "level": "1"
+          },
+          {
+            "id": "b000000000007",
+            "type": "contactForm",
+            "submitLabel": "Send message",
+            "successText": "Thanks, your message was sent."
+          }
+        ]
+      }
+    ],
+    "projects": []
+  }
+}

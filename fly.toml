@@ -1,0 +1,34 @@
+# Fly.io config. Replace the app name with your own (must be unique on Fly), or let `fly launch` set it.
+app = "CHANGE-ME-portfolio"
+primary_region = "iad"
+
+[build]
+
+[env]
+  NODE_ENV = "production"
+  TRUST_PROXY = "1"
+  DATA_DIR = "/data"
+  HOST = "0.0.0.0"
+  PORT = "8080"
+
+[[mounts]]
+  source = "portfolio_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"   # keep running so editor sessions aren't dropped
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
