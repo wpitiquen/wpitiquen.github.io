@@ -493,7 +493,7 @@
     } },
       field('Current password', pwInput(pw, 'current', 'current-password')),
       h('span'),
-      field('New password (12+ characters)', pwInput(pw, 'next', 'new-password')),
+      field('New password (8+ characters)', pwInput(pw, 'next', 'new-password')),
       field('Repeat new password', pwInput(pw, 'confirm', 'new-password')),
       h('div', { class: 'span2 row' }, h('button', { class: 'btn', type: 'submit', text: 'Change password' }), pwMsg));
 

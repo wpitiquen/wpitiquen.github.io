@@ -33,7 +33,7 @@ npm install
 npm start            # http://127.0.0.1:3000
 ```
 
-First run: the terminal prints a **setup code**. Open `http://127.0.0.1:3000/admin`, enter the code, and choose a password (12+ characters).
+First run: the terminal prints a **setup code**. Open `http://127.0.0.1:3000/admin`, enter the code, and choose a password (8+ characters).
 Forgot the password? Run `npm run set-password` on the server.
 
 ## The editor (`/admin`)
