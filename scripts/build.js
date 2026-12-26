@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { cleanContent, referencedMedia, MEDIA_RE } = require('../lib/content');
 const render = require('../lib/render');
+const Canvas = require('../public/canvas');
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
@@ -49,7 +50,7 @@ for (const p of content.projects.filter((x) => !x.hidden)) {
   pages++;
 }
 write('404.html', render.renderNotFound(ctx('/404')));
-write('theme.css', render.themeCss(content));
+write('theme.css', render.themeCss(content, BASE));
 const domain = content.settings.customDomain;
 if (domain) {
   write('CNAME', domain + '\n'); // used by most static hosts; GitHub Actions deploys set the domain in repo settings instead
@@ -60,13 +61,23 @@ write('robots.txt', `User-agent: *\nAllow: /\n${domain ? `Sitemap: https://${dom
 write('.nojekyll', '');
 
 fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true });
-for (const f of ['site.css', 'site.js']) fs.copyFileSync(path.join(ROOT, 'public', f), path.join(OUT, 'assets', f));
+for (const f of ['site.css', 'site.js', 'canvas.css', 'canvas-site.js']) fs.copyFileSync(path.join(ROOT, 'public', f), path.join(OUT, 'assets', f));
+
+// Only the typefaces the site uses are shipped.
+const fontsIn = path.join(ROOT, 'public', 'fonts');
+for (const id of Canvas.usedFonts(content)) {
+  for (const f of fs.readdirSync(fontsIn).filter((x) => x === `${id}-normal.woff2` || x === `${id}-italic.woff2` || x === `${id}-bold-normal.woff2`)) {
+    fs.mkdirSync(path.join(OUT, 'assets', 'fonts'), { recursive: true });
+    fs.copyFileSync(path.join(fontsIn, f), path.join(OUT, 'assets', 'fonts', f));
+    fs.copyFileSync(path.join(fontsIn, 'LICENSES.txt'), path.join(OUT, 'assets', 'fonts', 'LICENSES.txt'));
+  }
+}
 
 let media = 0;
 fs.mkdirSync(path.join(OUT, 'media'), { recursive: true });
 for (const name of referencedMedia(content)) {
   if (!MEDIA_RE.test(name)) continue;
   const from = path.join(SRC, 'media', name);
-  if (fs.existsSync(from)) { fs.copyFileSync(from, path.join(OUT, 'media', name)); media++; } else console.warn(`Missing image: ${name}`);
+  if (fs.existsSync(from)) { fs.copyFileSync(from, path.join(OUT, 'media', name)); media++; } else console.warn(`Missing file: ${name}`);
 }
-console.log(`Built ${pages} pages and ${media} images into ${path.relative(process.cwd(), OUT) || '.'}${BASE ? ` (base path ${BASE})` : ''}`);
+console.log(`Built ${pages} pages and ${media} media files into ${path.relative(process.cwd(), OUT) || '.'}${BASE ? ` (base path ${BASE})` : ''}`);
