@@ -126,7 +126,7 @@
     const logout = h('form', { method: 'post', action: '/admin/logout', class: 'inline' },
       h('input', { type: 'hidden', name: '_csrf', value: csrf }), h('button', { class: 'btn ghost', type: 'submit', text: 'Sign out' }));
     const top = h('header', { class: 'topbar' },
-      h('strong', { class: 'logo', text: 'Portfolio editor' }), statusEl,
+      h('a', { class: 'logo', href: '/admin', text: '← Back to the editor' }), statusEl,
       h('div', { class: 'top-actions' },
         h('a', { class: 'btn ghost', href: '/', target: '_blank', rel: 'noopener', text: 'View live site' }),
         h('button', { class: 'btn', type: 'button', text: 'Preview draft', onclick: openPreview }),
@@ -376,6 +376,10 @@
     return h('label', { class: 'field' }, h('span', { class: 'label', text: 'URL' }), input, preview);
   }
 
+  // Pages laid out on the grid are edited in the visual editor; block pages still use the list below.
+  const contentEditor = (p) => (!p.canvas ? blockEditor(p.blocks) : h('div', { class: 'card' },
+    h('p', { text: 'This page is laid out on the grid.' }), h('a', { class: 'btn primary', href: '/admin#' + p.id, text: 'Open in the editor' })));
+
   function pageEdit() {
     const p = S.content.pages.find((x) => x.id === S.view.id);
     if (!p) return go('pages');
@@ -388,8 +392,8 @@
         field('Search engine description', textInput(p, 'seoDescription', { max: 300 }), 'Optional. Falls back to the site description.'),
         p.id === 'home' ? null : checkInput(p, 'showInNav', 'Show in menu')),
       h('h2', { text: 'Content' }),
-      p.id === 'home' ? h('p', { class: 'muted', text: 'The site title and tagline from Site settings appear at the top of the home page automatically.' }) : null,
-      blockEditor(p.blocks));
+      p.id === 'home' && !p.canvas ? h('p', { class: 'muted', text: 'The site title and tagline from Site settings appear at the top of the home page automatically.' }) : null,
+      contentEditor(p));
   }
 
   function projectList() {
@@ -435,7 +439,7 @@
         mediaInput(p, 'cover', 'Cover image (used in grids)'),
         h('div', { class: 'stack' }, checkInput(p, 'featured', 'Featured (for grids set to "featured only")'), checkInput(p, 'hidden', 'Hidden from the site'))),
       h('h2', { text: 'Project content' }),
-      blockEditor(p.blocks));
+      contentEditor(p));
   }
 
   function design() {

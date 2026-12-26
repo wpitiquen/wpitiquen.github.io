@@ -1,8 +1,7 @@
 # Portfolio
 
-A portfolio builder with a private editor, similar in spirit to Adobe Portfolio, plus built-in motion.
-Visitors see a clean public site; you edit everything in `/admin` and press **Publish** to make it live.
-It ships empty: no sample artwork, no fake projects.
+A portfolio site with a private visual editor. You place text, photos, video and embeds straight on a grid, and what you see is what visitors get.
+Edit everything in `/admin` and press **Publish** to make it live. A new install opens on a starter layout with placeholder text to replace.
 
 ## How publishing to GitHub Pages works
 
@@ -15,8 +14,8 @@ your computer                                   GitHub
 ```
 
 1. Clone the repo and run the editor on your computer (below). The editor only listens on `127.0.0.1`, so nobody else can reach it.
-2. Edit, **Preview draft**, then **Publish**. This writes the published site to `site-data/` (content + only the images it uses).
-3. Press **Push to GitHub** in the editor (or `git add site-data && git commit -m publish && git push`).
+2. Edit, **Preview**, then **Publish**. This writes the published site to `site-data/` (content + only the files it uses) and pushes it to GitHub.
+3. Only the `main` branch goes live, so the editor refuses to publish from any other branch.
 4. The workflow in `.github/workflows/pages.yml` builds static pages with `scripts/build.js` and deploys them. Live in about a minute.
 
 Drafts, contact messages, version history and your password hash stay in `data/`, which is git-ignored and never leaves your computer.
@@ -37,20 +36,29 @@ npm start            # http://127.0.0.1:3000
 First run: the terminal prints a **setup code**. Open `http://127.0.0.1:3000/admin`, enter the code, and choose a password (12+ characters).
 Forgot the password? Run `npm run set-password` on the server.
 
-## What you can edit
+## The editor (`/admin`)
 
-| Editor section | What it does |
+| | |
 |---|---|
-| Pages | Home, Work, About, Contact (built in, can be hidden from the menu) plus any number of your own pages. Reorder = menu order. |
-| Projects | Title, URL, year, tags, summary, cover image, featured/hidden, and free-form content blocks. Shown in every Project grid. |
-| Blocks | Masthead, Heading, Text (`**bold**`, `*italic*`, `[link](https://…)`), Image, Photo grid (grid / masonry / scrolling strip, with lightbox), Moving text, Button link, Project grid (with category filter), Contact form, Spacer, Divider. Add, edit, duplicate, reorder, delete. Each block has its own entrance animation. |
-| Design | Light / dark / auto, accent colour, typeface, content width, menu layout (top, centered, left sidebar), spacing, cover title style (below / on hover / title only), cover shape, motion amount, default entrance animation, page transitions. |
-| Site settings | Site title, tagline, SEO description, footer text, footer links, password change. |
-| Media | Upload JPG / PNG / WebP / GIF (10 MB max). |
-| Messages | Contact-form inbox (mark read, delete, spam flag). |
-| Versions | Every publish is kept (last 20). Restore any into the draft, or discard draft changes. |
+| Place | Drag anything: it snaps to the columns and rows. Hold Ctrl/Cmd to place it freely. Arrow keys move by one grid step, Alt+arrows by 1 px. Exact values are in **Position**. |
+| Write | Double-click text and type. Select letters to change just those. |
+| Type | Typeface (33 built in, or upload your own), size, weight, leading, tracking, word space, alignment, case, italic, underline, color, hover color. Alt+Left/Right with the cursor between two letters kerns that pair. |
+| Photo, video | Upload, drop onto the page, or paste. JPG, PNG, WebP, GIF up to 20 MB; MP4, WebM up to 60 MB. |
+| Embed | Paste a YouTube, Vimeo or Figma link. |
+| Table | Ruled rows. Double-click a cell, Tab moves on. Rows can be links and cells can start on any grid column. |
+| Page | Background color, photo and tint, text color, address, search text. |
+| Whole site | Typeface, colors, number of columns, row height, gap and margin. Items marked **Show on every page** are shared. |
+| Phone | Stacks by itself. Switch to the phone view and drag something to arrange it by hand. |
 
-Edits autosave to a **draft**. **Preview draft** shows the unpublished site; visitors keep seeing the last published version until you press **Publish**.
+Edits autosave to a **draft** and undo works across everything. **Settings** (`/admin/manage`) has page order, projects, media, messages, versions, contact form, web address and password.
+Every publish is kept (last 20) under Versions.
+
+Layout, CSS and markup for grid pages come from one file, `public/canvas.js`, used by the editor, the server and the static build. Item settings are field specs there; the server rebuilds everything from those specs (`lib/canvas.js`).
+Typefaces are self-hosted in `public/fonts/` (open licenses, see `LICENSES.txt`) and only the ones in use are shipped.
+
+## Block pages
+
+Pages made with the first version of the editor are lists of blocks and keep working. Open one in `/admin` to move it onto the grid. The two sections below apply to them.
 
 ## Motion
 
@@ -108,7 +116,9 @@ Everything lives in `data/` (back this folder up): `draft.json`, `published.json
 
 ```bash
 npm test                         # unit tests (validation, escaping, upload sniffing)
-node test/e2e.js                 # editor + server browser test (see the usage note at the top of the file)
+node test/e2e-canvas.js          # grid editor → publish → static site matches the editor
+node test/e2e-starter.js         # starter layout, tables, typefaces, paste and drop
+node test/e2e.js                 # block tools + server browser test (see the usage note at the top of the file)
 node test/e2e-static.js          # edit → publish → static build → browse, like GitHub Pages
 ```
 

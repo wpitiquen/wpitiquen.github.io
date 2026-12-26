@@ -11,7 +11,7 @@ const near = (a, b, t = 1.5) => Math.abs(a - b) <= t;
 
 (async () => {
   let log = '';
-  const srv = spawn('node', ['server.js'], { cwd: ROOT, env: { ...process.env, PORT, DATA_DIR: `${TMP}/data`, SITE_DATA_DIR: `${TMP}/site-data`, GIT_PUSH: 'off' } });
+  const srv = spawn('node', ['server.js'], { cwd: ROOT, env: { ...process.env, PORT, DATA_DIR: `${TMP}/data`, SITE_DATA_DIR: `${TMP}/site-data`, GIT_PUSH: 'off', STARTER: 'off' } });
   srv.stdout.on('data', (d) => { log += d; }); srv.stderr.on('data', (d) => { log += d; process.stderr.write(d); });
   while (!log.includes('running')) await new Promise((r) => setTimeout(r, 50));
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1672, height: 1000 } });
@@ -45,8 +45,8 @@ const near = (a, b, t = 1.5) => Math.abs(a - b) <= t;
   // style a selected word
   await p.keyboard.press('Control+End'); for (let i = 0; i < 4; i++) await p.keyboard.press('Shift+ArrowLeft'); await p.waitForTimeout(250);
   ok((await p.textContent('.right .head strong')) === 'Selected letters', 'panel switches to the selected letters');
-  await field('Text colour hex').fill('#ff0000'); await field('Text colour hex').press('Enter'); await setNum('Size', 32); await p.locator('.right [aria-label="Italic"]').click(); await field('Link').fill('example.com'); await field('Link').press('Enter');
-  it = (await P()).canvas.items[0]; let r = it.runs.find((x) => x.t === 'line'); ok(r && r.s.color === '#ff0000' && r.s.size === 32 && r.s.italic === true && r.s.link === 'https://example.com', 'colour, size, italic and link apply to the selected letters only', it.runs);
+  await field('Text color hex').fill('#ff0000'); await field('Text color hex').press('Enter'); await setNum('Size', 32); await p.locator('.right [aria-label="Italic"]').click(); await field('Link').fill('example.com'); await field('Link').press('Enter');
+  it = (await P()).canvas.items[0]; let r = it.runs.find((x) => x.t === 'line'); ok(r && r.s.color === '#ff0000' && r.s.size === 32 && r.s.italic === true && r.s.link === 'https://example.com', 'color, size, italic and link apply to the selected letters only', it.runs);
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.click('.layer'); 
   // whole-box type controls
   await setNum('Size', 64); await setNum('Leading', 1.1); await setNum('Tracking', -25); await setNum('Weight', 520); await setNum('Word space', 40);
@@ -83,7 +83,7 @@ const near = (a, b, t = 1.5) => Math.abs(a - b) <= t;
   // --- page background
   await p.keyboard.press('Escape'); await p.locator('.stage').focus(); await p.keyboard.press('Escape'); await field('Page background hex').fill('#f0e0d0'); await field('Page background hex').press('Enter');
   await p.locator('.sect:has(summary:text-is("Background")) >> text=Choose photo').click(); await p.waitForSelector('.lib-b'); await p.click('.lib-b'); await p.waitForSelector('.cv-bg'); await setNum('Tint strength', 40);
-  pg = await P(); ok(pg.canvas.bg === '#f0e0d0' && pg.canvas.bgImage && pg.canvas.tintA === 40, 'background colour, photo and tint'); await p.waitForTimeout(300); await shot('editor-desktop');
+  pg = await P(); ok(pg.canvas.bg === '#f0e0d0' && pg.canvas.bgImage && pg.canvas.tintA === 40, 'background color, photo and tint'); await p.waitForTimeout(300); await shot('editor-desktop');
 
   // --- site style and grid
   await openSect('Grid'); await setNum('Columns', 24); pg = await P(); ok(pg.canvas.items[1].x === 12 && pg.canvas.items[1].w === 12, 'finer grid keeps the design in place', [pg.canvas.items[1].x, pg.canvas.items[1].w]); await setNum('Columns', 12); pg = await P(); ok(pg.canvas.items[1].x === 6 && pg.canvas.items[1].w === 6, 'and back again');

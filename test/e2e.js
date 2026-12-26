@@ -4,7 +4,8 @@ const path = require('path');
 const F = (n) => path.join(__dirname, 'fixtures', n);
 const OUT = process.env.SHOTS_DIR || require('os').tmpdir();
 const LOG = process.env.SERVER_LOG || '/tmp/server.log'; // file the server's stdout goes to (setup code)
-// Usage: DATA_DIR=$(mktemp -d) PORT=3100 node server.js > /tmp/server.log &  then  node test/e2e.js
+// Covers the block-page tools under /admin/manage; the grid editor has its own test (e2e-canvas.js).
+// Usage: STARTER=off DATA_DIR=$(mktemp -d) PORT=3100 node server.js > /tmp/server.log &  then  node test/e2e.js
 const B = process.env.BASE_URL || 'http://127.0.0.1:3100';
 const PW = 'a-very-long-test-password';
 const log = (...a) => console.log('•', ...a);
@@ -45,7 +46,8 @@ const ok = (cond, msg) => { if (!cond) { fails++; console.log('✗ FAIL:', msg);
   ok((await page.textContent('.alert')).includes('12'), 'short password rejected');
   await page.fill('input[name=code]', code); await page.fill('input[name=password]', PW); await page.fill('input[name=confirm]', PW);
   await page.click('button[type=submit]');
-  await page.waitForSelector('.topbar'); ok(page.url() === B + '/admin', 'setup completes, editor loads');
+  await page.waitForSelector('.stage'); ok(page.url() === B + '/admin', 'setup completes, editor loads');
+  await page.goto(B + '/admin/manage'); await page.waitForSelector('.topbar');
   const cookies = await ctx.cookies();
   const sid = cookies.find((c) => c.name === 'pf_sid');
   ok(sid && sid.httpOnly && sid.sameSite === 'Strict' && sid.path === '/admin', 'session cookie httpOnly, SameSite=Strict, path=/admin');
@@ -63,7 +65,7 @@ const ok = (cond, msg) => { if (!cond) { fails++; console.log('✗ FAIL:', msg);
   await page.goto(B + '/'); ok(!(await page.textContent('body')).includes('Test Name'), 'live site unchanged before publish');
   await page.goto(B + '/admin/preview'); ok((await page.textContent('.brand')) === 'Test Name', 'preview shows draft');
   ok((await page.textContent('.tagline')).includes('<script>'), 'script tag shown as text, not executed');
-  await page.goto(B + '/admin'); await page.waitForSelector('.topbar');
+  await page.goto(B + '/admin/manage'); await page.waitForSelector('.topbar');
 
   // 4. media
   await page.click('.side button:has-text("Media")');
@@ -173,7 +175,7 @@ const ok = (cond, msg) => { if (!cond) { fails++; console.log('✗ FAIL:', msg);
   });
 
   // 11. messages in editor
-  await page.goto(B + '/admin'); await page.waitForSelector('.topbar');
+  await page.goto(B + '/admin/manage'); await page.waitForSelector('.topbar');
   ok((await page.textContent('.side .badge')) === '1', 'unread badge = 1 (honeypot not stored)');
   await page.click('.side button:has-text("Messages")'); await page.waitForSelector('.message');
   ok((await page.$$('.message')).length === 1, 'one message in inbox');

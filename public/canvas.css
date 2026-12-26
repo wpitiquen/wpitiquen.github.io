@@ -17,6 +17,7 @@ body { margin: 0; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: 
 .cv-item { position: relative; min-width: 0; min-height: 0; }
 .cv-item > .in { width: 100%; height: 100%; }
 .k-text > .in { display: flex; flex-direction: column; }
+.tx, .tr { transition: color .15s; }
 .tx { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; text-decoration-thickness: from-font; text-underline-offset: .14em; font-optical-sizing: auto; }
 .cv a { color: inherit; text-decoration: inherit; }
 .cv a:focus-visible, .cv button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
@@ -27,6 +28,11 @@ body { margin: 0; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: 
 .k-image > .in, .k-video > .in { overflow: hidden; }
 .sh { width: 100%; height: 100%; }
 .sh-ellipse { border-radius: 50%; }
+
+/* table: rows share the page's columns, so cells line up with everything else on the grid */
+.tr { display: grid; position: relative; }
+.td { min-width: 0; white-space: pre-wrap; overflow-wrap: break-word; }
+.tr.go a::after { content: ""; position: absolute; inset: 0; }
 
 /* hover */
 @media (hover: hover) {
@@ -59,7 +65,7 @@ body { margin: 0; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: 
 .lightbox::backdrop { background: rgb(0 0 0 / .9); }
 .lightbox img { width: 100%; height: 100%; object-fit: contain; padding: 4vmin; cursor: zoom-out; }
 
-/* contact form: inherits the item's type and colour */
+/* contact form: inherits the item's type and color */
 .b-contact { display: grid; gap: 1.25em; }
 .b-contact label { display: grid; gap: .3em; }
 .b-contact input, .b-contact textarea { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid currentColor; border-radius: 0; padding: .4em 0; width: 100%; resize: vertical; }

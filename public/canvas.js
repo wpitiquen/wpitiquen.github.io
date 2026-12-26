@@ -72,19 +72,21 @@
     opacity: T.int(0, 100, 100), rot: T.num(-360, 360, 0), blend: T.pick(...BLENDS),
     anim: T.pick('none', 'fade', 'rise', 'mask', 'blur', 'scale'), delay: T.int(0, 5000, 0), speed: T.int(-100, 100, 0),
     hover: T.pick('none', 'fade', 'underline', 'zoom', 'color', 'shift'),
-    link: T.url(),
+    link: T.url(), hc: T.color(), ph: T.bool(), // hc: color while hovering; ph: still starter text
   };
   const KINDS = {
     text: { label: 'Text', fields: { ...TYPE, tag: T.pick('p', 'h1', 'h2', 'h3', 'div'), sizeM: T.num(0, 400, 0), peek: T.media('image') } },
     image: { label: 'Image', fields: { src: T.media('image'), alt: T.str(300), fit: T.pick('cover', 'contain'), px: T.int(0, 100, 50), py: T.int(0, 100, 50), lightbox: T.bool() } },
     video: { label: 'Video', fields: { src: T.media('video'), alt: T.str(300), poster: T.media('image'), fit: T.pick('cover', 'contain'), px: T.int(0, 100, 50), py: T.int(0, 100, 50), auto: T.bool(true), loop: T.bool(true), controls: T.bool() } },
     embed: { label: 'Embed', fields: { url: T.str(600), alt: T.str(300) } },
-    shape: { label: 'Shape', fields: { shape: T.pick('rect', 'ellipse', 'line'), fill: T.color('#111111') } },
+    shape: { label: 'Shape', fields: { shape: T.pick('rect', 'ellipse', 'line'), fill: T.color('#111111'), thick: T.num(0.5, 200, 1) } },
+    // rows are [{ c: [cell text], l: row link }]; starts lists the grid column (within the table) where each cell begins
+    table: { label: 'Table', fields: { font: T.font(), size: T.num(4, 200, 14), weight: T.int(100, 1000, 400), lead: T.num(0.5, 4, 1.15), track: T.num(-300, 2000, 0), color: T.color(), starts: T.str(80, '1 3 5 7'), line: T.color('#8f8f8f'), lineW: T.num(0, 40, 1), top: T.bool(true), gapY: T.num(0, 200, 4), sizeM: T.num(0, 200, 0) } },
     form: { label: 'Contact form', fields: { font: T.font(), size: T.num(8, 80, 16), color: T.color(), submitLabel: T.str(40, 'Send message'), successText: T.str(300, 'Thanks, your message was sent.') } },
   };
   const PHONE_BOX = { x: T.int(0, PHONE_COLS - 1, 0), y: T.int(0, 4000, 0), w: T.int(1, PHONE_COLS, PHONE_COLS), h: T.int(1, 2000, 4) };
   const GRID = { cols: T.int(2, 24, 12), rowH: T.int(4, 200, 20), gap: T.int(0, 120, 20), margin: T.int(0, 400, 20) };
-  const SITE_STYLE = { font: T.font('inter'), color: T.color('#111111'), bg: T.color('#ffffff'), pinBlend: T.pick(...BLENDS), select: T.color(), active: T.pick('none', 'underline', 'fade') };
+  const SITE_STYLE = { font: T.font('inter'), color: T.color('#111111'), bg: T.color('#ffffff'), pinBlend: T.pick(...BLENDS), select: T.color(), linkHover: T.color(), active: T.pick('none', 'underline', 'fade') };
   const PAGE_STYLE = { bg: T.color(), color: T.color(), bgImage: T.media('image'), bgFit: T.pick('cover', 'contain', 'tile'), bgFixed: T.bool(), bgX: T.int(0, 100, 50), bgY: T.int(0, 100, 50), tint: T.color(), tintA: T.int(0, 100, 0), extra: T.int(0, 400, 4), phone: T.pick('auto', 'custom') };
 
   const defaults = (spec) => { const o = {}; for (const k in spec) o[k] = spec[k].def; return o; };
@@ -175,13 +177,21 @@
         // YouTube refuses to play without a referrer, so these frames send the site's origin (never the full page address).
         inner = ['iframe', { src: e.src, title: item.alt || `${e.provider} embed`, loading: 'lazy', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin', tabindex: ctx.editing ? '-1' : undefined }, []];
       }
+    } else if (item.kind === 'table') {
+      if (!(item.rows || []).length) return ctx.editing ? ['div', { ...attrs, class: cls.join(' ') }, [['div', { class: 'in' }, [['div', { class: 'cv-empty' }, ['Add a row']]]]]] : null;
+      inner = ['div', { class: 'tb', role: 'table', 'aria-label': item.name || undefined }, item.rows.map((r, ri) => {
+        const la = r.l && !ctx.editing ? linkAttrs(r.l, ctx) : null;
+        // the first filled cell carries the link; CSS stretches it over the whole row
+        const li = la && la.href ? r.c.findIndex((c) => c.trim()) : -1;
+        return ['div', { class: `tr${li >= 0 ? ' go' : ''}`, role: 'row' }, r.c.map((c, ci) => ['div', { class: `td c${ci}`, role: 'cell', 'data-r': ctx.editing ? String(ri) : undefined, 'data-c': ctx.editing ? String(ci) : undefined }, [ci === li ? ['a', la, [c]] : c]])];
+      })];
     } else if (item.kind === 'shape') {
       inner = ['div', { class: `sh sh-${item.shape}`, 'aria-hidden': 'true' }, []];
     } else if (item.kind === 'form') {
       inner = ctx.form(item);
       if (!inner) return null;
     }
-    if (item.link && !ctx.editing && item.kind !== 'form' && item.kind !== 'embed') {
+    if (item.link && !ctx.editing && item.kind !== 'form' && item.kind !== 'embed' && item.kind !== 'table') {
       const la = linkAttrs(item.link, ctx);
       const label = item.kind === 'image' ? (item.alt ? undefined : 'Open') : item.kind === 'shape' ? (item.name || 'Open') : undefined;
       if (la.href) inner = ['a', { class: 'cv-link', ...la, 'aria-label': label }, [inner]];
@@ -237,7 +247,8 @@
     if (item.radius) inn += `border-radius:${u(item.radius)};`;
     if (item.bw) inn += `border:${u(item.bw)} solid ${item.bc};`;
     if (item.radius && item.kind !== 'text') inn += 'overflow:hidden;';
-    let css = `${id}{${box}}`;
+    let css = `${id}{${box}}`; let deskX = ''; let phoneX = '';
+    if (item.hc) css += `@media (hover:hover){${id}:hover .in,${id}:hover .tx,${id} .tr.go:hover{color:${item.hc};}}`;
     if (item.kind === 'text') {
       inn += `justify-content:${{ top: 'flex-start', middle: 'center', bottom: 'flex-end' }[item.valign]};`;
       css += `${id} .tx{${typeCss(item, shared)}${sizeCss(item.size)}line-height:${n(item.lead)};text-align:${item.align};` +
@@ -250,25 +261,38 @@
     } else if (item.kind === 'image' || item.kind === 'video') {
       css += `${id} img,${id} video{object-fit:${item.fit};object-position:${item.px}% ${item.py}%;}`;
     } else if (item.kind === 'shape') {
-      css += `${id} .sh{background:${item.fill || 'transparent'};}`;
+      css += `${id} .sh{background:${item.fill || 'transparent'};${item.shape === 'line' ? `height:max(1px,${u(item.thick)});` : ''}}`;
+    } else if (item.kind === 'table') {
+      const at = tableStarts(item, grid.cols);
+      css += `${id} .tb{${typeCss({ font: item.font, weight: item.weight, track: item.track, color: item.color }, shared)}${sizeCss(item.size)}line-height:${n(item.lead)};}` +
+        `${id} .tr{border-top:${item.lineW ? `max(1px,${u(item.lineW)})` : '0'} solid ${item.line || 'currentColor'};padding:${u(item.gapY)} 0;}${id} .tr:last-child{border-bottom:${item.lineW ? `max(1px,${u(item.lineW)})` : '0'} solid ${item.line || 'currentColor'};}${item.top ? '' : `${id} .tr:first-child{border-top:0;}`}`;
+      deskX += `${id} .tr{grid-template-columns:repeat(${Math.min(item.w, grid.cols)},minmax(0,1fr));column-gap:${u(grid.gap)};}` + at.map((a, i) => `${id} .c${i}{grid-column:${a}/${at[i + 1] || -1};}`).join('');
+      phoneX += `${id} .tb{${sizeCss(item.sizeM || phoneSize(item.size))}}`;
     } else if (item.kind === 'form') {
       css += `${id} .in{${typeCss({ font: item.font, color: item.color }, shared)}${sizeCss(item.size)}}`;
     }
     if (inn) css += `${id}>.in{${inn}}`;
     const cols = Math.min(item.x, grid.cols - 1);
     const place = item.bleed ? '1/-1' : `${cols + 2}/span ${Math.min(item.w, grid.cols - cols)}`;
-    const desk = `${id}{grid-column:${place};grid-row:${item.y + 1}/span ${item.h};}`;
+    const desk = `${id}{grid-column:${place};grid-row:${item.y + 1}/span ${item.h};}${deskX}`;
     // phone: stacked by default, or its own grid position once the phone layout is customised
     const m = item.m || null;
-    let phone = '';
+    let phone = phoneX;
     if (item.hideM && mode !== 'mobile') phone += `${id}{display:none;}`;
     if (item.kind === 'text') phone += `${id} .tx{${sizeCss(item.sizeM || phoneSize(item.size))}}`;
-    const auto = item.kind === 'text' || item.kind === 'form' ? '' : item.kind === 'embed' ? 'aspect-ratio:16/9;' :
-      item.kind === 'shape' && item.shape === 'line' ? `height:${u(Math.max(1, Math.min(8, item.h * grid.rowH / 10)))};` : `aspect-ratio:${n(Math.max(0.4, aspect(item, grid)))};`;
+    const auto = item.kind === 'text' || item.kind === 'form' || item.kind === 'table' ? '' : item.kind === 'embed' ? 'aspect-ratio:16/9;' :
+      item.kind === 'shape' && item.shape === 'line' ? `height:max(1px,${u(item.thick)});` : `aspect-ratio:${n(Math.max(0.4, aspect(item, grid)))};`;
     phone += `.ph-auto ${id}{left:0;top:0;${auto}}`;
     if (item.bleed) phone += `.ph-auto ${id}{margin-inline:calc(var(--pm)*-1);}`;
     if (m) phone += `.ph-custom ${id}{grid-column:${item.bleed ? '1/-1' : `${m.x + 2}/span ${Math.min(m.w, PHONE_COLS - m.x)}`};grid-row:${m.y + 1}/span ${m.h};}`;
     return { base: css, desk, phone };
+  }
+  // "1 3 7" -> [1, 3, 7], kept ascending and inside the table; missing columns are spread over what is left.
+  function tableStarts(item, cols) {
+    const w = Math.min(item.w, cols); const count = Math.max(1, ...(item.rows || []).map((r) => r.c.length));
+    const given = String(item.starts).split(/[^0-9]+/).filter(Boolean).map(Number); const out = [];
+    for (let i = 0; i < count; i++) out.push(Math.min(w, Math.max(out.length ? out[i - 1] + 1 : 1, given[i] || (out.length ? out[i - 1] + 1 : 1))));
+    return out;
   }
   function aspect(item, g) {
     const col = (DESK - 2 * g.margin - (g.cols - 1) * g.gap) / g.cols;
@@ -291,6 +315,7 @@
     used.forEach((id) => { out += fontFace(id, shared, root); });
     out += `.cv{--u:calc(100cqw/${DESK});background-color:${st.bg || '#ffffff'};color:${st.color || '#111111'};font-family:${fontStack(st.font, shared)};}`;
     if (st.select) out += `::selection{background:${st.select};}`;
+    if (st.linkHover) out += `@media (hover:hover){.tx a:hover{color:${st.linkHover};}}`;
     if (st.pinBlend !== 'normal') out += `.cv-pins{mix-blend-mode:${st.pinBlend};}`;
     if (st.active === 'underline') out += '.cv a[aria-current]{text-decoration-line:underline;}';
     if (st.active === 'fade') out += '.cv a[aria-current]{opacity:.45;}';
@@ -318,7 +343,8 @@
   const PHONE_BASE = '.ph-auto .cv-flow{display:flex;flex-direction:column;gap:calc(20*var(--u));padding-inline:var(--pm);padding-top:var(--pm);}' +
     '.ph-auto.has-pins .cv-flow{padding-top:calc(72*var(--u));}' +
     '.ph-auto .cv-pins .cv-grid{display:flex;flex-wrap:wrap;justify-content:space-between;gap:calc(4*var(--u)) calc(16*var(--u));padding:calc(14*var(--u)) var(--pm);}' +
-    '.ph-auto .cv-pins .cv-item{width:auto;}';
+    '.ph-auto .cv-pins .cv-item{width:auto;}' +
+    '.tr{grid-template-columns:2fr 4fr;column-gap:calc(12*var(--u));}.td{grid-column:2;}.td.c0{grid-column:1;grid-row:1/span 12;}.td:empty{display:none;}';
 
   function fontFace(id, shared, root) {
     const f = fontInfo(id, shared) || FONTS[0];

@@ -25,7 +25,7 @@
   }
   const ICONS = {
     text: 'M4 5h12M10 5v11', image: 'M3 4h14v12H3zM3 13l4-4 4 4 2-2 4 4', video: 'M3 5h14v10H3zM8.5 7.8v4.4l3.6-2.2z',
-    embed: 'M7 6l-4 4 4 4M13 6l4 4-4 4', shape: 'M4 4h12v12H4z', form: 'M3 5h14M3 10h14M3 15h7', undo: 'M7 5L3 9l4 4M3 9h9a4 4 0 010 8h-2', redo: 'M13 5l4 4-4 4M17 9H8a4 4 0 000 8h2',
+    embed: 'M7 6l-4 4 4 4M13 6l4 4-4 4', shape: 'M4 4h12v12H4z', table: 'M3 4h14M3 8h14M3 12h14M3 16h14M8 4v12', form: 'M3 5h14M3 10h14M3 15h7', undo: 'M7 5L3 9l4 4M3 9h9a4 4 0 010 8h-2', redo: 'M13 5l4 4-4 4M17 9H8a4 4 0 000 8h2',
     grid: 'M4 3v14M8 3v14M12 3v14M16 3v14', desktop: 'M2.5 4h15v9.5h-15zM7 17h6', phone: 'M6 2.5h8v15H6z', lock: 'M5 9h10v7H5zM7 9V6.5a3 3 0 016 0V9', pin: 'M10 12v5M6 12h8l-1.5-3V4h-5v5z',
     al: 'M3 5h14M3 10h8M3 15h11', ac: 'M3 5h14M6 10h8M4.5 15h11', ar: 'M3 5h14M9 10h8M6 15h11', aj: 'M3 5h14M3 10h14M3 15h14',
     vt: 'M3 3h14M10 7v10M7 10l3-3 3 3', vm: 'M3 10h14M10 2v5M10 13v5', vb: 'M3 17h14M10 3v10M7 10l3 3 3-3',
@@ -170,7 +170,7 @@
       h('div', { class: 'grp' }, ui.page, h('button', { type: 'button', class: 'btn', text: 'New page', onclick: newPage })),
       h('div', { class: 'grp mid' }, h('div', { class: 'seg' }, ui.desk, ui.mob), ui.guides, ui.undo, ui.redo),
       h('div', { class: 'grp end' }, ui.status, h('a', { class: 'btn quiet', href: '/admin/manage', text: 'Settings' }), h('button', { type: 'button', class: 'btn', text: 'Preview', onclick: preview }), ui.publish));
-    const add = [['text', 'Text', 'T'], ['image', 'Photo', 'I'], ['video', 'Video', 'V'], ['embed', 'Embed', 'E'], ['shape', 'Shape', 'S'], ['form', 'Form', '']];
+    const add = [['text', 'Text', 'T'], ['image', 'Photo', 'I'], ['video', 'Video', 'V'], ['embed', 'Embed', 'E'], ['shape', 'Shape', 'S'], ['table', 'Table', 'B'], ['form', 'Form', '']];
     ui.left = h('div', { class: 'layers' });
     const left = h('nav', { class: 'left', 'aria-label': 'Add and layers' },
       h('div', { class: 'adders' }, add.map(([k, label, key]) => h('button', { type: 'button', class: 'adder', 'data-add': k, title: key ? `Add ${label.toLowerCase()} (${key})` : `Add ${label.toLowerCase()}`, onclick: () => addItem(k) }, icon(k), h('span', { text: label })))),
@@ -191,7 +191,8 @@
     ui.stage.addEventListener('scroll', overlay, { passive: true });
     new ResizeObserver(() => { overlay(); }).observe(ui.frame);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('paste', onPaste);
+    document.addEventListener('paste', onPaste); document.addEventListener('copy', onCopy); document.addEventListener('cut', onCopy);
+    document.addEventListener('beforecopy', (e) => { if (!S.edit && S.sel.size && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); }); // Safari only copies without a text selection when asked
     document.addEventListener('selectionchange', onSelection);
   }
   function status() {
@@ -228,7 +229,7 @@
 
   function itemNode(it) {
     // position and style are CSS; only these fields change the markup
-    const key = JSON.stringify([it.kind, it.tag, it.src, it.poster, it.url, it.alt, it.shape, it.submitLabel, it.hover, it.runs]);
+    const key = JSON.stringify([it.kind, it.tag, it.src, it.poster, it.url, it.alt, it.shape, it.submitLabel, it.hover, it.runs, it.rows]);
     const old = nodes.get(it.id);
     if (old && (old.key === key || S.edit === it.id)) { old.key = key; return old.el; }
     const el = toDom(C.itemTree(it, ectx));
@@ -271,7 +272,7 @@
     ui.sheet.replaceSync(''); nodes.clear(); ui.main = null;
     ui.frame.className = 'frame desktop';
     ui.frame.replaceChildren(h('div', { class: 'blank static' }, h('p', { text: `“${p.title}” was made with the old block editor.` }),
-      h('button', { type: 'button', class: 'btn primary', text: 'Move it onto the grid', onclick: () => { mutate(null, () => { p.canvas = fromBlocks(p); }); panels(); } }), h('p', { class: 'muted', text: 'Your old version stays in Versions.' })));
+      h('button', { type: 'button', class: 'btn primary', text: 'Move it onto the grid', onclick: () => { mutate(null, () => { p.canvas = fromBlocks(p); }); panels(); } }), h('button', { type: 'button', class: 'btn', text: 'Use the starter layout', onclick: loadStarter }), h('p', { class: 'muted', text: 'Whatever you have published stays in Versions.' })));
     ui.over.textContent = '';
   }
   const newCanvas = () => ({ ...C.defaults(C.PAGE_STYLE), items: [] });
@@ -303,8 +304,8 @@
     return { k, cols: g.cols, gap, mar, row: g.rowH * k, step: (w - 2 * mar + gap) / g.cols };
   }
   function needRows(it) {
-    const n = nodes.get(it.id); if (!n || !n.el.isConnected || it.kind !== 'text') return 0;
-    const tx = n.el.querySelector('.tx'); const m = metrics();
+    const n = nodes.get(it.id); if (!n || !n.el.isConnected || (it.kind !== 'text' && it.kind !== 'table')) return 0;
+    const tx = n.el.querySelector('.tx,.tb'); if (!tx) return 0; const m = metrics();
     return Math.max(1, Math.ceil((tx.offsetHeight + (it.pt + it.pb) * m.k - 1) / m.row));
   }
   // Text boxes hug their text: taller text always grows the box, shorter text shrinks it if it was hugging.
@@ -315,7 +316,7 @@
     list.forEach((it) => { const b = box(it); const need = needRows(it); if (!need || !b) return; if (need > b.h || (shrink && hug.get(it.id) !== false && need < b.h)) { b.h = need; moved = true; } });
     if (moved) ui.sheet.replaceSync(C.css(S.content, { mode: S.frame, only: page().id }));
   }
-  function noteHug() { hug.clear(); if (!ui.main || (S.frame === 'mobile' && !phoneCustom())) return; items().forEach((it) => { if (it.kind === 'text') hug.set(it.id, needRows(it) >= box(it).h); }); }
+  function noteHug() { hug.clear(); if (!ui.main || (S.frame === 'mobile' && !phoneCustom())) return; items().forEach((it) => { if (it.kind === 'text' || it.kind === 'table') hug.set(it.id, needRows(it) >= box(it).h); }); }
   function refit() { if (S.content && page().canvas && ui.main) { fit(items(), false); overlay(); } }
 
   // ---------- selection overlay ----------
@@ -338,7 +339,8 @@
   }
   function hint() {
     let t = '';
-    if (S.edit) t = `Select letters to style just those. ${isMac ? '⌥' : 'Alt+'}←/→ kerns at the cursor. Esc when done.`;
+    if (S.cell) t = 'Tab moves to the next cell. Esc when done.';
+    else if (S.edit) t = `Select letters to style just those. ${isMac ? '⌥' : 'Alt+'}←/→ kerns at the cursor. Esc when done.`;
     else if (S.frame === 'mobile' && page().canvas && page().canvas.phone === 'auto') t = 'Phone layout stacks automatically. Drag anything to arrange it by hand.';
     else if (S.sel.size) t = `Drag to move on the grid. Hold ${isMac ? '⌘' : 'Ctrl'} to place freely. ${isMac ? '⌥' : 'Alt+'}arrows nudge by 1 px.`;
     ui.hint.textContent = t; ui.hint.hidden = !t;
@@ -351,7 +353,7 @@
     const hd = e.target.closest('.hd');
     if (hd) return startResize(e, hd.dataset.h);
     const el = e.target.closest('.cv-item');
-    if (S.edit) { if (el && el.id === `i-${S.edit}`) return; stopEdit(); }
+    if (S.edit) { if (el && el.id === `i-${S.edit}` && (!S.cell || e.target.closest('.td') === cellOf())) return; stopEdit(); }
     if (e.target.closest('.blank')) return;
     document.activeElement && document.activeElement !== document.body && document.activeElement.blur();
     if (!el || el.classList.contains('locked')) { if (!e.shiftKey) select([]); if (e.target.closest('.wrap,.frame-wrap')) marquee(e); return; }
@@ -416,7 +418,7 @@
         }
         Object.assign(b, { x, y, w, h: hh });
       });
-      if (it.kind === 'text') { fit([it], !/[ns]/.test(d)); overlay(); }
+      if (it.kind === 'text' || it.kind === 'table') { fit([it], !/[ns]/.test(d)); overlay(); }
     }, () => { ui.frame.classList.remove('dragging'); panels(); });
   }
   function marquee(e) {
@@ -446,7 +448,7 @@
   function onDouble(e) {
     const el = e.target.closest('.cv-item'); if (!el) return;
     const it = item(el.id.slice(2)); if (!it || it.lock) return;
-    if (it.kind === 'text') { if (S.edit !== it.id) startEdit(it, e); } else if (it.kind === 'image' || it.kind === 'video') chooseMedia(it.kind).then((n) => n && setMedia(it, n));
+    if (it.kind === 'text') { if (S.edit !== it.id) startEdit(it, e); } else if (it.kind === 'table') { const td = e.target.closest('.td'); if (td) startCell(it, +td.dataset.r, +td.dataset.c, e); } else if (it.kind === 'image' || it.kind === 'video') chooseMedia(it.kind).then((n) => n && setMedia(it, n));
   }
   const txOf = (id) => { const n = nodes.get(id); return n && n.el.querySelector('.tx'); };
   function startEdit(it, e) {
@@ -460,8 +462,35 @@
     if (e && document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r && tx.contains(r.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); s.modify && (s.modify('move', 'backward', 'word'), s.modify('extend', 'forward', 'word')); } } else { const s = getSelection(); s.selectAllChildren(tx); }
     overlay(); hint(); panels();
   }
+  // ---------- table cells ----------
+  const cellOf = () => { const n = S.cell && nodes.get(S.edit); return n && n.el.querySelector(`[data-r="${S.cell[0]}"][data-c="${S.cell[1]}"]`); };
+  function startCell(it, r, c, e) {
+    if (S.edit) stopEdit();
+    select([it.id], true); render(); noteHug(); S.edit = it.id; S.cell = [r, c]; S.row = r; S.range = null;
+    const td = cellOf(); if (!td) { S.edit = null; S.cell = null; return; }
+    td.setAttribute('contenteditable', 'plaintext-only'); if (td.contentEditable !== 'plaintext-only') td.setAttribute('contenteditable', 'true');
+    td.addEventListener('input', () => { const t = readRuns(td).map((x) => x.t).join('').replace(/\n$/, ''); mutate(`cell${it.id}${r}-${c}`, () => { it.rows[r].c[c] = t; it.ph = false; }); fit([it], true); overlay(); });
+    td.focus({ preventScroll: true }); const s = getSelection(); s.selectAllChildren(td);
+    if (e && document.caretRangeFromPoint) { const q = document.caretRangeFromPoint(e.clientX, e.clientY); if (q && td.contains(q.startContainer)) { s.removeAllRanges(); s.addRange(q); } }
+    overlay(); hint(); panels();
+  }
+  function stopCell(silent) {
+    const it = item(S.edit); const td = cellOf(); const id = S.edit; S.edit = null; S.cell = null; if (td) td.blur(); nodes.delete(id);
+    if (!silent) { render(); if (it) fit([it], true); overlay(); panels(); }
+  }
+  function moveCell(d) { const it = item(S.edit); let [r, c] = S.cell; const w = it.rows[r].c.length; c += d; if (c >= w) { c = 0; r++; } if (c < 0) { c = w - 1; r--; } if (r < 0 || r >= it.rows.length) return stopEdit(); startCell(it, r, c); }
+  function rowOp(op) {
+    const it = selected()[0]; if (S.edit) stopEdit(); let r = clamp(S.row || 0, 0, Math.max(0, it.rows.length - 1)); const w = it.rows.length ? it.rows[0].c.length : 4;
+    mutate(null, () => {
+      if (op === 'add') { it.rows.splice(it.rows.length ? r + 1 : 0, 0, { c: Array(w).fill(''), l: '' }); if (it.rows.length > 1) r += 1; } else if (op === 'dup') { it.rows.splice(r + 1, 0, clone(it.rows[r])); r += 1; } else if (op === 'del') { it.rows.splice(r, 1); r = Math.max(0, r - 1); } else { const t = r + op; if (t >= 0 && t < it.rows.length) { [it.rows[r], it.rows[t]] = [it.rows[t], it.rows[r]]; r = t; } }
+    });
+    S.row = r; noteHug(); fit([it], true); if (op === 'add') startCell(it, r, 0); else { overlay(); panels(); }
+  }
+  function setCols(n) { const it = selected()[0]; if (S.edit) stopEdit(); mutate(null, () => it.rows.forEach((r) => { while (r.c.length < n) r.c.push(''); r.c.length = n; })); panels(); }
+
   function stopEdit(silent) {
     if (!S.edit) return;
+    if (S.cell) return stopCell(silent);
     const it = item(S.edit); const tx = txOf(S.edit); S.edit = null; S.range = null;
     mark(null);
     if (tx) { tx.removeEventListener('input', onInput); tx.blur(); }
@@ -488,7 +517,7 @@
   function onInput() {
     const it = item(S.edit); const tx = txOf(S.edit); const runs = readRuns(tx);
     const map = tx.querySelectorAll('span').length !== it.runs.length;
-    mutate(`type${it.id}`, () => { it.runs = runs; });
+    mutate(`type${it.id}`, () => { it.runs = runs; it.ph = false; });
     // keep class names in step with the run list when typing removed or merged a styled piece
     if (map || !tx.childElementCount) redrawText(it, caret(tx)); else [...tx.querySelectorAll('span')].forEach((sp, i) => { sp.className = `r${i}`; });
     fit([it], true); overlay();
@@ -515,12 +544,12 @@
   // While the design panel has focus the browser hides the text selection, so it is painted instead.
   function mark(range) { if (!window.CSS || !CSS.highlights) return; CSS.highlights.delete('kept'); if (range && range[0] < range[1] && S.edit) CSS.highlights.set('kept', new Highlight(domRange(txOf(S.edit), range))); }
   function onSelection() {
-    if (!S.edit) return; const tx = txOf(S.edit); if (!tx || document.activeElement !== tx) { if (S.range && tx) mark(S.range); return; }
+    if (!S.edit || S.cell) return; const tx = txOf(S.edit); if (!tx || document.activeElement !== tx) { if (S.range && tx) mark(S.range); return; }
     const r = caret(tx); mark(null);
     if (r && (!S.range || r[0] !== S.range[0] || r[1] !== S.range[1])) { S.range = r; clearTimeout(onSelection.t); onSelection.t = setTimeout(() => { if (S.edit && document.activeElement === tx) panels(); }, 120); }
   }
   // The browser reports selection changes a frame late; read the live one before acting on it.
-  function syncRange() { const tx = S.edit && txOf(S.edit); if (tx && document.activeElement === tx) S.range = caret(tx); }
+  function syncRange() { const tx = S.edit && !S.cell && txOf(S.edit); if (tx && document.activeElement === tx) S.range = caret(tx); }
   const hasRange = () => S.edit && S.range && S.range[1] > S.range[0];
 
   // ---------- applying design changes ----------
@@ -540,11 +569,13 @@
           if (f === 'size' && it.kind === 'text') it.runs.forEach((r) => { if (r.s && r.s.size) r.s.size = round(r.s.size * patch.size / it.size, 1); });
           it[f] = patch[f];
         }
+        if (it.ph && 'link' in patch) it.ph = false;
       });
     });
     fit(selected(), true); overlay();
   }
   function kern(dir, big) {
+    if (S.cell) return;
     syncRange();
     const it = item(S.edit); let [a, b] = S.range || [0, 0]; if (a === b) { if (!a) return; a -= 1; }
     const cur = C.styleAt(it.runs, a).track; const v = clamp((cur === undefined ? it.track : cur) + dir * (big ? 50 : 10), -1000, 2000);
@@ -553,14 +584,14 @@
   }
   function setMedia(it, up) {
     mutate(null, () => {
-      it.src = up.name || up;
-      if (up.ratio && !it._sized && S.frame === 'desktop') { const m = metrics(); const w = (it.bleed ? C.DESK : (it.w * m.step - m.gap) / m.k); it.h = clamp(Math.round(w / up.ratio / S.content.shared.grid.rowH), 1, 400); }
+      it.src = up.name || up; it.ph = false;
+      if (up.ratio && S.frame === 'desktop') { const m = metrics(); const w = (it.bleed ? C.DESK : (it.w * m.step - m.gap) / m.k); it.h = clamp(Math.round(w / up.ratio / S.content.shared.grid.rowH), 1, 400); }
     });
     panels();
   }
 
   // ---------- adding, removing, arranging ----------
-  function blank(kind) { const o = { id: rid('i'), kind, ...clone(C.defaults(C.itemSpec(kind))), m: null }; if (kind === 'text') o.runs = []; return o; }
+  function blank(kind) { const o = { id: rid('i'), kind, ...clone(C.defaults(C.itemSpec(kind))), m: null }; if (kind === 'text') o.runs = []; if (kind === 'table') o.rows = []; return o; }
   function viewRow() { const m = metrics(); const top = ui.stage.getBoundingClientRect().top - ui.main.getBoundingClientRect().top; return Math.max(0, Math.round((top + ui.stage.clientHeight * 0.3) / (S.frame === 'desktop' ? m.row : m.row * 2))); }
   function place(list) {
     if (!page().canvas) mutate(null, () => { page().canvas = newCanvas(); });
@@ -570,8 +601,9 @@
   async function addItem(kind, preset) {
     stopEdit(); if (!page().canvas) { mutate(null, () => { page().canvas = fromBlocks(page()); }); }
     const g = S.content.shared.grid; const it = blank(kind); const half = Math.ceil(g.cols / 3);
-    Object.assign(it, { y: viewRow(), w: half, h: Math.round({ text: 40, image: 480, video: 480, embed: 360, shape: 200, form: 420 }[kind] / g.rowH) }, preset);
+    Object.assign(it, { y: viewRow(), w: half, h: Math.round({ text: 40, image: 480, video: 480, embed: 360, shape: 200, table: 120, form: 420 }[kind] / g.rowH) }, preset);
     if (kind === 'text' && !it.runs.length) it.runs = [{ t: 'New text', s: {} }];
+    if (kind === 'table') { it.w = g.cols; const q = Math.max(1, Math.floor(g.cols / 4)); it.starts = [0, 1, 2, 3].map((i) => i * q + 1).join(' '); it.rows = [['Year', 'Project', 'Role', 'Link'], ['2026', 'Project title', 'Design', '']].map((c) => ({ c, l: '' })); }
     if (kind === 'form') it.w = Math.min(g.cols, half + 1);
     if (kind === 'embed') { it.w = Math.min(g.cols, half * 2); const url = await askEmbed(''); if (!url) return; it.url = url; const m = metrics(); it.h = S.frame === 'desktop' ? Math.round((it.w * m.step - m.gap) / m.k * 9 / 16 / g.rowH) : it.h; }
     if ((kind === 'image' || kind === 'video') && !it.src) { const up = await chooseMedia(kind); if (!up) return; place([it]); setMedia(it, up); return; }
@@ -613,7 +645,7 @@
     if (mod && k === 's') { e.preventDefault(); return flush().then(() => toast('Draft saved.')).catch((x) => toast(x.message, 'err')); }
     if (inField) { if (e.key === 'Escape') e.target.blur(); return; }
     if (S.edit) {
-      if (e.key === 'Escape') { e.preventDefault(); stopEdit(); ui.stage.focus({ preventScroll: true }); } else if (e.altKey && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); kern(k === 'arrowright' ? 1 : -1, e.shiftKey); } else if (mod && 'biu'.includes(k)) {
+      if (e.key === 'Escape') { e.preventDefault(); stopEdit(); ui.stage.focus({ preventScroll: true }); } else if (S.cell && e.key === 'Tab') { e.preventDefault(); moveCell(e.shiftKey ? -1 : 1); } else if (e.altKey && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); kern(k === 'arrowright' ? 1 : -1, e.shiftKey); } else if (mod && 'biu'.includes(k)) {
         e.preventDefault(); syncRange(); if (hasRange()) { const it = item(S.edit); const st = { ...it, ...C.styleAt(it.runs, S.range[0]) }; apply(k === 'b' ? { weight: st.weight >= 600 ? 400 : 700 } : k === 'i' ? { italic: !st.italic } : { deco: st.deco === 'underline' ? 'none' : 'underline' }); panels(); }
       }
       return;
@@ -622,7 +654,7 @@
     const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
     if (arrows && S.sel.size) { e.preventDefault(); return nudge(arrows[0], arrows[1], e); }
     if (mod) {
-      if (k === 'd') { e.preventDefault(); duplicate(); } else if (k === 'a') { e.preventDefault(); select(page().canvas ? page().canvas.items.filter((i) => !i.lock).map((i) => i.id) : []); } else if (k === 'c' && S.sel.size) { if (e.altKey) copyStyle(); else { S.clip = clone(selected()); navigator.clipboard && navigator.clipboard.writeText(S.clip.filter((i) => i.kind === 'text').map(C.plain).join('\n') || ' ').catch(() => {}); } } else if (k === 'x' && S.sel.size) { S.clip = clone(selected()); removeSel(); }
+      if (k === 'd') { e.preventDefault(); duplicate(); } else if (k === 'a') { e.preventDefault(); select(page().canvas ? page().canvas.items.filter((i) => !i.lock).map((i) => i.id) : []); } else if (k === 'c' && S.sel.size && e.altKey) copyStyle();
       return;
     }
     if (e.altKey) return;
@@ -631,14 +663,22 @@
     if (e.key === 'Enter' && S.sel.size === 1 && selected()[0].kind === 'text') { e.preventDefault(); return startEdit(selected()[0]); }
     if (k === ']') return order(1); if (k === '[') return order(-1);
     if (k === 'g') { S.guides = !S.guides; return render(); }
-    const add = { t: 'text', i: 'image', v: 'video', e: 'embed', s: 'shape' }[k]; if (add) { e.preventDefault(); addItem(add); }
+    const add = { t: 'text', i: 'image', v: 'video', e: 'embed', s: 'shape', b: 'table' }[k]; if (add) { e.preventDefault(); addItem(add); }
+  }
+  // Items travel through the real clipboard, so they also paste into another tab of the editor, and their words into any app.
+  const CLIP = 'application/x-portfolio-items';
+  function onCopy(e) {
+    if (S.edit || !S.sel.size || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || (String(getSelection()) && !ui.stage.contains(getSelection().anchorNode))) return;
+    const list = selected().filter((i) => e.type === 'copy' || !i.lock); if (!list.length) return;
+    e.preventDefault(); e.clipboardData.setData(CLIP, JSON.stringify(list)); e.clipboardData.setData('text/plain', list.filter((i) => i.kind === 'text').map(C.plain).join('\n'));
+    if (e.type === 'cut') removeSel();
   }
   async function onPaste(e) {
     if (S.edit || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     const files = [...e.clipboardData.files]; const text = e.clipboardData.getData('text/plain').trim();
     if (files.length) { e.preventDefault(); return addFiles(files); }
-    const own = S.clip && (S.clip.filter((i) => i.kind === 'text').map(C.plain).join('\n').trim() === text);
-    if (own) { e.preventDefault(); return place(copies(S.clip, 2)); }
+    let own = null; try { own = JSON.parse(e.clipboardData.getData(CLIP) || 'null'); } catch (err) { /* not ours */ }
+    if (Array.isArray(own)) { own = own.filter((i) => i && Object.hasOwn(C.KINDS, i.kind)).map((i) => ({ ...blank(i.kind), ...i })); e.preventDefault(); if (own.length) place(copies(own, 2)); return; }
     if (C.parseEmbed(text)) { e.preventDefault(); const g = S.content.shared.grid; const it = blank('embed'); Object.assign(it, { url: text, y: viewRow(), w: Math.ceil(g.cols / 2), h: Math.round(380 / g.rowH) }); return place([it]); }
     if (text) { e.preventDefault(); const it = blank('text'); Object.assign(it, { y: viewRow(), w: Math.ceil(S.content.shared.grid.cols / 2), runs: [{ t: text.slice(0, 20000), s: {} }] }); place([it]); fit([it], true); overlay(); }
   }
@@ -700,7 +740,7 @@
   function addFont(up, name) { const f = { id: `u${up.name.slice(0, 24)}`, name: name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), file: up.name }; mutate(null, () => { if (!S.content.shared.fonts.some((x) => x.id === f.id)) S.content.shared.fonts.push(f); }); ensureFont(f.id); toast(`${f.name} added to your typefaces.`); panels(); return f.id; }
 
   // ---------- layers ----------
-  const label = (it) => it.name || (it.kind === 'text' ? C.plain(it).replace(/\s+/g, ' ').trim().slice(0, 40) || 'Empty text' : C.KINDS[it.kind].label);
+  const label = (it) => it.name || (it.kind === 'table' && it.rows.length ? it.rows[0].c.filter(Boolean).join(', ').slice(0, 40) : '') || (it.kind === 'text' ? C.plain(it).replace(/\s+/g, ' ').trim().slice(0, 40) || 'Empty text' : C.KINDS[it.kind].label);
   function layers() {
     ui.left.textContent = ''; if (!page().canvas) return;
     const list = (title, l) => l.length && ui.left.append(h('h2', { text: title }), h('ul', null, [...l].reverse().map((it) => h('li', null, h('button', { type: 'button', class: `layer${S.sel.has(it.id) ? ' on' : ''}${it.hide ? ' off' : ''}`, 'aria-pressed': String(S.sel.has(it.id)), onclick: (e) => { stopEdit(); if (e.shiftKey) select([...S.sel, it.id]); else { select([it.id]); const n = nodes.get(it.id); if (n) n.el.scrollIntoView({ block: 'nearest' }); overlay(); } } }, icon(it.kind), h('span', { text: label(it) }), it.lock ? icon('lock') : it.pin ? icon('pin') : null)))));
@@ -744,7 +784,7 @@
       if (id === 'upload') { const up = await chooseMedia('font'); if (up) { const f = addFont(up, up.file || 'My font'); set(f); panels(); } } else if (id) { set(id.id); panels(); }
     } }); if (cur) { ensureFont(cur.id); b.style.fontFamily = C.fontStack(cur.id, S.content.shared); } return b;
   }
-  const open = new Set(['Position', 'Type', 'Colour', 'Photo', 'Video', 'Embed', 'Shape', 'Form', 'Page', 'Background', 'Link']);
+  const open = new Set(['Position', 'Table', 'Type', 'Color', 'Photo', 'Video', 'Embed', 'Shape', 'Form', 'Page', 'Background', 'Link']);
   function sect(title, ...kids) { const d = h('details', { class: 'sect' }, h('summary', { text: title }), h('div', { class: 'sect-b' }, kids)); d.open = open.has(title); d.addEventListener('toggle', () => { if (d.open) open.add(title); else open.delete(title); }); return d; }
   const two = (...k) => h('div', { class: 'two' }, k);
   function linkIn(val, set) { return textIn('Link', val, (v, el) => { v = v.trim(); if (v && !/^(https?:\/\/|mailto:|\/|#)/i.test(v)) v = /@/.test(v) ? `mailto:${v}` : `https://${v}`; el.value = v; set(v); }, { late: true, list: 'page-links', placeholder: '/about or https://…', max: 600 }); }
@@ -772,11 +812,11 @@
         two(num('Size', () => g('size'), set('size'), { min: 4, max: 800, unit: 'px' }), num('Weight', () => g('weight'), set('weight'), { min: f.min, max: f.max, step: 10 })),
         two(num('Leading', () => it.lead, set('lead'), { min: 0.5, max: 4, step: 0.01 }), num('Tracking', () => g('track'), set('track'), { min: -300, max: 2000, step: 1 })),
         two(num('Word space', () => it.word, set('word'), { min: -500, max: 3000, step: 5 }), hasRange() ? num('Shift up', () => g('shift') || 0, (v) => apply({ shift: v || '' }), { min: -400, max: 400, step: 5 }) : num('Phone size', () => it.sizeM || undefined, (v) => apply({ sizeM: v }), { min: 0, max: 400, placeholder: 'Auto', empty: 0 })),
-        h('div', { class: 'line' }, seg('Align', it.align, [['left', 'al', 'Align left'], ['center', 'ac', 'Align centre'], ['right', 'ar', 'Align right'], ['justify', 'aj', 'Justify']], set('align')), seg('Vertical', it.valign, [['top', 'vt', 'Top'], ['middle', 'vm', 'Middle'], ['bottom', 'vb', 'Bottom']], set('valign'))),
+        h('div', { class: 'line' }, seg('Align', it.align, [['left', 'al', 'Align left'], ['center', 'ac', 'Align center'], ['right', 'ar', 'Align right'], ['justify', 'aj', 'Justify']], set('align')), seg('Vertical', it.valign, [['top', 'vt', 'Top'], ['middle', 'vm', 'Middle'], ['bottom', 'vb', 'Bottom']], set('valign'))),
         h('div', { class: 'line' }, seg('Case', it.caps, [['none', 'Aa', 'As typed'], ['uppercase', 'AA', 'Uppercase'], ['lowercase', 'aa', 'Lowercase'], ['capitalize', 'Ab', 'Title case']], set('caps')), h('button', { type: 'button', class: `ib tx-i${g('italic') ? ' on' : ''}`, title: 'Italic', 'aria-label': 'Italic', 'aria-pressed': String(!!g('italic')), onclick: () => { apply({ italic: !g('italic') }); panels(); } }, 'I'), h('button', { type: 'button', class: `ib tx-u${g('deco') === 'underline' ? ' on' : ''}`, title: 'Underline', 'aria-label': 'Underline', 'aria-pressed': String(g('deco') === 'underline'), onclick: () => { apply({ deco: g('deco') === 'underline' ? 'none' : 'underline' }); panels(); } }, 'U'), h('button', { type: 'button', class: `ib tx-s${g('deco') === 'line-through' ? ' on' : ''}`, title: 'Strikethrough', 'aria-label': 'Strikethrough', 'aria-pressed': String(g('deco') === 'line-through'), onclick: () => { apply({ deco: g('deco') === 'line-through' ? 'none' : 'line-through' }); panels(); } }, 'S')),
         h('div', { class: 'line' }, check('Font kerning', it.kern, set('kern')), check('Balance lines', it.balance, set('balance'))),
         !many ? row('Reads as', pick('Reads as', it.tag, [['p', 'Paragraph'], ['h1', 'Page title (H1)'], ['h2', 'Heading (H2)'], ['h3', 'Subheading (H3)'], ['div', 'Plain']], set('tag'))) : null));
-      P.append(sect('Colour', row('Text', color('Text colour', g('color'), set('color'), { none: 'Page', fallback: S.content.shared.style.color })), hasRange() ? null : row('Behind', color('Background', it.bg, set('bg')))));
+      P.append(sect('Color', row('Text', color('Text color', g('color'), set('color'), { none: 'Page', fallback: S.content.shared.style.color })), hasRange() ? null : row('Hover', color('Hover color', it.hc, set('hc'), { none: 'Same' })), hasRange() ? null : row('Behind', color('Background', it.bg, set('bg')))));
     }
     if (!many && it.kind === 'text' && !hasRange()) P.append(sect('Hover photo', mediaRow(it.peek, 'image', (up) => { apply({ peek: up ? up.name || up : '' }, null); panels(); }), h('p', { class: 'muted', text: 'Follows the pointer while someone hovers this text.' })));
     if (!many && (it.kind === 'image' || it.kind === 'video')) {
@@ -789,20 +829,27 @@
         row('Describe it', textIn('Description for screen readers', it.alt, set('alt'), { placeholder: 'For screen readers' }))));
     }
     if (!many && it.kind === 'embed') P.append(sect('Embed', h('p', { class: 'muted', text: it.url || 'No link yet' }), h('button', { type: 'button', class: 'btn', text: 'Change link', onclick: async () => { const url = await askEmbed(it.url); if (url) { apply({ url }, null); panels(); } } }), row('Title', textIn('Title', it.alt, set('alt'), { placeholder: 'For screen readers' }))));
-    if (all('shape')) P.append(sect('Shape', row('Shape', pick('Shape', it.shape, [['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['line', 'Line']], (v) => { apply({ shape: v, ...(v === 'line' ? { h: 1 } : {}) }); })), row('Fill', color('Fill', it.fill, set('fill')))));
-    if (!many && it.kind === 'form') P.append(sect('Form', fontPick(it.font, set('font'), 'Site typeface'), num('Size', () => it.size, set('size'), { min: 8, max: 80, unit: 'px' }), row('Colour', color('Colour', it.color, set('color'), { none: 'Page' })), row('Button', textIn('Button label', it.submitLabel, set('submitLabel'), { max: 40 })), S.content.settings.formEndpoint ? null : h('p', { class: 'warn-t' }, 'Hidden on the live site until you connect a form address in ', h('a', { href: '/admin/manage', text: 'Settings' }), '.')));
+    if (all('shape')) P.append(sect('Shape', row('Shape', pick('Shape', it.shape, [['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['line', 'Line']], (v) => { apply({ shape: v, ...(v === 'line' ? { h: 1 } : {}) }); panels(); })), row('Fill', color('Fill', it.fill, set('fill'))), it.shape === 'line' ? num('Thickness', () => it.thick, set('thick'), { min: 0.5, max: 200, step: 0.5, unit: 'px' }) : null));
+    if (!many && it.kind === 'table') {
+      const f = C.fontInfo(it.font || S.content.shared.style.font, S.content.shared); const r = clamp(S.row || 0, 0, Math.max(0, it.rows.length - 1)); const nc = it.rows.length ? it.rows[0].c.length : 0;
+      P.append(sect('Table', h('div', { class: 'rowbar' }, h('span', { text: it.rows.length ? `Row ${r + 1} of ${it.rows.length}` : 'No rows' }), btn('plus', 'Add row below', () => rowOp('add')), btn('dup', 'Duplicate row', () => rowOp('dup')), btn('up', 'Move row up', () => rowOp(-1)), btn('down', 'Move row down', () => rowOp(1)), btn('trash', 'Delete row', () => rowOp('del'))),
+        it.rows.length ? row('Row link', linkIn(it.rows[r].l, (v) => mutate(null, () => { it.rows[r].l = v; }))) : null,
+        num('Columns', () => nc, (v) => setCols(Math.round(v)), { min: 1, max: 12 }), row('Start at', textIn('Grid column where each cell starts', it.starts, set('starts'), { late: true, placeholder: '1 3 5 7', max: 80 })), two(num('Line', () => it.lineW, set('lineW'), { min: 0, max: 40, step: 0.5, unit: 'px' }), num('Row space', () => it.gapY, set('gapY'), { min: 0, max: 200, unit: 'px' })), row('Line', color('Line color', it.line, set('line'), { none: 'Text' })), check('Line above the first row', it.top, set('top'))));
+      P.append(sect('Type', fontPick(it.font, set('font'), 'Site typeface'), two(num('Size', () => it.size, set('size'), { min: 4, max: 200, unit: 'px' }), num('Weight', () => it.weight, set('weight'), { min: f.min, max: f.max, step: 10 })), two(num('Leading', () => it.lead, set('lead'), { min: 0.5, max: 4, step: 0.01 }), num('Tracking', () => it.track, set('track'), { min: -300, max: 2000 })), row('Color', color('Table text color', it.color, set('color'), { none: 'Page' })), row('Hover', color('Hover color', it.hc, set('hc'), { none: 'Same' })), num('Phone size', () => it.sizeM || undefined, set('sizeM'), { min: 0, max: 200, placeholder: 'Auto', empty: 0 })));
+    }
+    if (!many && it.kind === 'form') P.append(sect('Form', fontPick(it.font, set('font'), 'Site typeface'), num('Size', () => it.size, set('size'), { min: 8, max: 80, unit: 'px' }), row('Color', color('Color', it.color, set('color'), { none: 'Page' })), row('Button', textIn('Button label', it.submitLabel, set('submitLabel'), { max: 40 })), S.content.settings.formEndpoint ? null : h('p', { class: 'warn-t' }, 'Hidden on the live site until you connect a form address in ', h('a', { href: '/admin/manage', text: 'Settings' }), '.')));
 
     if (hasRange()) { P.append(sect('Link', linkIn(C.styleAt(it.runs, S.range[0]).link, (v) => apply({ link: v })))); return; }
-    if (!many && it.kind !== 'form' && it.kind !== 'embed') P.append(sect('Link', linkIn(it.link, set('link'))));
+    if (!many && it.kind !== 'form' && it.kind !== 'embed' && it.kind !== 'table') P.append(sect('Link', linkIn(it.link, set('link'))));
 
     const b = box(it); const bset = (k) => (v) => { noteHug(); mutate(`b${k}`, () => sel.forEach((i) => { box(i)[k] = v; })); if (k === 'w') fit(sel, true); overlay(); };
     const m = S.frame === 'mobile'; const cols = m ? C.PHONE_COLS : S.content.shared.grid.cols;
     if (!m || phoneCustom()) P.append(sect('Position', two(num('Column', () => b.x + 1, (v) => bset('x')(Math.round(v) - 1), { min: 1, max: cols }), num('Row', () => b.y + 1, (v) => bset('y')(Math.round(v) - 1), { min: 1, max: 4000 })), two(num('Width', () => b.w, (v) => bset('w')(Math.round(v)), { min: 1, max: cols, unit: 'col' }), num('Height', () => b.h, (v) => bset('h')(Math.round(v)), { min: 1, max: 2000, unit: 'row' })),
       m ? null : two(num('Offset X', () => it.dx, set('dx'), { min: -1440, max: 1440, unit: 'px' }), num('Offset Y', () => it.dy, set('dy'), { min: -1440, max: 1440, unit: 'px' })), m ? null : num('Rotate', () => it.rot, set('rot'), { min: -360, max: 360, unit: '°' }),
       check('Edge to edge', it.bleed, (v) => { apply({ bleed: v }); panels(); }), check('Show on every page', isShared(it), toShared), check('Stay on screen while scrolling', it.pin, (v) => { apply({ pin: v }); panels(); })));
-    P.append(sect('Spacing and box', h('div', { class: 'two' }, [['pt', 'Top'], ['pr', 'Right'], ['pb', 'Bottom'], ['pl', 'Left']].map(([k, t]) => num(t, () => it[k], set(k), { min: 0, max: 400, unit: 'px', aria: `Padding ${t.toLowerCase()}` }))), two(num('Corners', () => it.radius, set('radius'), { min: 0, max: 1000, unit: 'px' }), num('Border', () => it.bw, set('bw'), { min: 0, max: 60, unit: 'px' })), it.bw ? row('Border', color('Border colour', it.bc, set('bc'), { need: true })) : null,
+    P.append(sect('Spacing and box', h('div', { class: 'two' }, [['pt', 'Top'], ['pr', 'Right'], ['pb', 'Bottom'], ['pl', 'Left']].map(([k, t]) => num(t, () => it[k], set(k), { min: 0, max: 400, unit: 'px', aria: `Padding ${t.toLowerCase()}` }))), two(num('Corners', () => it.radius, set('radius'), { min: 0, max: 1000, unit: 'px' }), num('Border', () => it.bw, set('bw'), { min: 0, max: 60, unit: 'px' })), it.bw ? row('Border', color('Border color', it.bc, set('bc'), { need: true })) : null,
       two(num('Opacity', () => it.opacity, set('opacity'), { min: 0, max: 100, unit: '%' }), pick('Blend', it.blend, C.BLENDS.map((x) => [x, x[0].toUpperCase() + x.slice(1)]), set('blend')))));
-    P.append(sect('Motion', row('Appear', pick('Appear', it.anim, [['none', 'No motion'], ['fade', 'Fade'], ['rise', 'Rise'], ['mask', 'Reveal'], ['blur', 'Focus in'], ['scale', 'Grow']], set('anim'))), two(num('Delay', () => it.delay, set('delay'), { min: 0, max: 5000, step: 50, unit: 'ms' }), num('Scroll speed', () => it.speed, set('speed'), { min: -100, max: 100, step: 5 })), row('Hover', pick('Hover', it.hover, [['none', 'No change'], ['fade', 'Fade'], ['underline', 'Underline text'], ['shift', 'Slide right'], ['zoom', 'Zoom photo'], ['color', 'Grey to colour']], set('hover')))));
+    P.append(sect('Motion', row('Appear', pick('Appear', it.anim, [['none', 'No motion'], ['fade', 'Fade'], ['rise', 'Rise'], ['mask', 'Reveal'], ['blur', 'Focus in'], ['scale', 'Grow']], set('anim'))), two(num('Delay', () => it.delay, set('delay'), { min: 0, max: 5000, step: 50, unit: 'ms' }), num('Scroll speed', () => it.speed, set('speed'), { min: -100, max: 100, step: 5 })), row('Hover', pick('Hover', it.hover, [['none', 'No change'], ['fade', 'Fade'], ['underline', 'Underline text'], ['shift', 'Slide right'], ['zoom', 'Zoom photo'], ['color', 'Gray to color']], set('hover')))));
     P.append(sect('Visibility', check('Hide on desktop and phone', it.hide, set('hide')), check('Hide on phone', it.hideM, set('hideM')), !many ? row('Layer name', textIn('Layer name', it.name, (v) => { apply({ name: v }); layers(); }, { max: 60 })) : null));
   }
   function mediaRow(name, kind, set) {
@@ -814,15 +861,15 @@
     const st = S.content.settings;
     P.append(h('div', { class: 'head' }, h('strong', { text: isProject(p) ? 'Project page' : 'Page' }), !core ? h('button', { type: 'button', class: 'ib', title: 'Delete page', 'aria-label': 'Delete page', onclick: deletePage }, icon('trash')) : null));
     P.append(sect('Page', row('Name', textIn('Page name', p.title, (v) => { mutate('title', () => { p.title = v; }); topbar(); }, { max: 80 })), core ? null : row('Address', textIn('Page address', p.slug, (v, el) => { v = slugify(v) || p.slug; el.value = v; mutate(null, () => { p.slug = v; if (isProject(p)) p.hidden = false; }); }, { late: true, max: 60 })), row('Search text', textIn('Description for search engines', isProject(p) ? p.summary : p.seoDescription, (v) => mutate('seo', () => { p[isProject(p) ? 'summary' : 'seoDescription'] = v; }), { lines: 2 })), num('Space below', () => c.extra, cs('extra'), { min: 0, max: 400, unit: 'row' }), h('button', { type: 'button', class: 'btn', text: 'Duplicate page', onclick: duplicatePage })));
-    P.append(sect('Background', row('Colour', color('Page background', c.bg, cs('bg'), { none: 'Site', fallback: sh.style.bg })), row('Text', color('Page text colour', c.color, cs('color'), { none: 'Site', fallback: sh.style.color })), mediaRow(c.bgImage, 'image', (up) => { cs('bgImage')(up ? up.name || up : ''); panels(); }),
-      c.bgImage ? [row('Fit', pick('Background fit', c.bgFit, [['cover', 'Fill'], ['contain', 'Fit inside'], ['tile', 'Repeat']], cs('bgFit'))), two(num('Focus X', () => c.bgX, cs('bgX'), { min: 0, max: 100, unit: '%' }), num('Focus Y', () => c.bgY, cs('bgY'), { min: 0, max: 100, unit: '%' })), check('Stay still while scrolling', c.bgFixed, cs('bgFixed')), row('Tint', color('Tint colour', c.tint, cs('tint'), { none: 'Black' })), num('Tint strength', () => c.tintA, cs('tintA'), { min: 0, max: 100, unit: '%' })] : null));
+    P.append(sect('Background', row('Color', color('Page background', c.bg, cs('bg'), { none: 'Site', fallback: sh.style.bg })), row('Text', color('Page text color', c.color, cs('color'), { none: 'Site', fallback: sh.style.color })), mediaRow(c.bgImage, 'image', (up) => { cs('bgImage')(up ? up.name || up : ''); panels(); }),
+      c.bgImage ? [row('Fit', pick('Background fit', c.bgFit, [['cover', 'Fill'], ['contain', 'Fit inside'], ['tile', 'Repeat']], cs('bgFit'))), two(num('Focus X', () => c.bgX, cs('bgX'), { min: 0, max: 100, unit: '%' }), num('Focus Y', () => c.bgY, cs('bgY'), { min: 0, max: 100, unit: '%' })), check('Stay still while scrolling', c.bgFixed, cs('bgFixed')), row('Tint', color('Tint color', c.tint, cs('tint'), { none: 'Black' })), num('Tint strength', () => c.tintA, cs('tintA'), { min: 0, max: 100, unit: '%' })] : null));
     P.append(sect('Phone layout', pick('Phone layout', c.phone, [['auto', 'Stack automatically'], ['custom', 'Arranged by hand']], (v) => { if (v === 'custom') { setFrame('mobile'); if (!phoneCustom()) freezePhone(); } else mutate(null, () => { c.phone = 'auto'; }); panels(); })));
     P.append(h('div', { class: 'head' }, h('strong', { text: 'Whole site' })));
-    P.append(sect('Site style', row('Site name', textIn('Site name', st.siteTitle, (v) => mutate('sn', () => { st.siteTitle = v; }), { max: 80 })), fontPick(sh.style.font, (v) => { ss('font')(v || 'inter'); fit(items(), true); }, null), row('Background', color('Site background', sh.style.bg, ss('bg'), { need: true })), row('Text', color('Site text colour', sh.style.color, ss('color'), { need: true })), row('Highlight', color('Text highlight colour', sh.style.select, ss('select'), { none: 'Browser' })), row('Current link', pick('Current page link', sh.style.active, [['none', 'No change'], ['underline', 'Underline'], ['fade', 'Fade']], ss('active'))), row('Fixed items', pick('Blend for fixed items', sh.style.pinBlend, C.BLENDS.map((x) => [x, x === 'difference' ? 'Invert over photos' : x[0].toUpperCase() + x.slice(1)]), ss('pinBlend')))));
+    P.append(sect('Site style', row('Site name', textIn('Site name', st.siteTitle, (v) => mutate('sn', () => { st.siteTitle = v; }), { max: 80 })), fontPick(sh.style.font, (v) => { ss('font')(v || 'inter'); fit(items(), true); }, null), row('Background', color('Site background', sh.style.bg, ss('bg'), { need: true })), row('Text', color('Site text color', sh.style.color, ss('color'), { need: true })), row('Highlight', color('Text highlight color', sh.style.select, ss('select'), { none: 'Browser' })), row('Link hover', color('Link hover color', sh.style.linkHover, ss('linkHover'), { none: 'Same' })), row('Current link', pick('Current page link', sh.style.active, [['none', 'No change'], ['underline', 'Underline'], ['fade', 'Fade']], ss('active'))), row('Fixed items', pick('Blend for fixed items', sh.style.pinBlend, C.BLENDS.map((x) => [x, x === 'difference' ? 'Invert over photos' : x[0].toUpperCase() + x.slice(1)]), ss('pinBlend')))));
     const gs = (k) => (v) => { v = Math.round(v); const old = sh.grid[k]; if (v === old) return; mutate(`g${k}`, () => {
       const every = sh.items.concat(...pages().filter((x) => x.canvas).map((x) => x.canvas.items));
       // keep the design looking the same when the grid gets finer or coarser
-      if (k === 'cols') every.forEach((i) => { const a = Math.round(i.x * v / old); const b = Math.round((i.x + i.w) * v / old); i.x = clamp(a, 0, v - 1); i.w = clamp(b - a, 1, v - i.x); });
+      if (k === 'cols') every.forEach((i) => { const a = Math.round(i.x * v / old); const b = Math.round((i.x + i.w) * v / old); i.x = clamp(a, 0, v - 1); i.w = clamp(b - a, 1, v - i.x); if (i.kind === 'table') i.starts = i.starts.split(/[^0-9]+/).filter(Boolean).map((q) => Math.round((q - 1) * v / old) + 1).join(' '); });
       if (k === 'rowH') every.forEach((i) => { i.y = Math.round(i.y * old / v); i.h = Math.max(1, Math.round(i.h * old / v)); });
       sh.grid[k] = v; }); };
     P.append(sect('Grid', two(num('Columns', () => sh.grid.cols, gs('cols'), { min: 2, max: 24 }), num('Row height', () => sh.grid.rowH, gs('rowH'), { min: 4, max: 200, unit: 'px' })), two(num('Gutter', () => sh.grid.gap, gs('gap'), { min: 0, max: 120, unit: 'px' }), num('Margin', () => sh.grid.margin, gs('margin'), { min: 0, max: 400, unit: 'px' }))));
@@ -830,7 +877,7 @@
     P.append(sect('Motion', check('Allow motion on the site', st.theme.motion !== 'none', (v) => mutate(null, () => { st.theme.motion = v ? 'subtle' : 'none'; }))));
   }
   function copyStyle() { const it = selected()[0]; S.styleClip = { kind: it.kind, s: clone(it) }; toast('Style copied. Select another item and press ' + (isMac ? '⌥⌘V' : 'Ctrl+Alt+V') + '.'); }
-  function pasteStyle() { if (!S.styleClip) return; const skip = new Set(['id', 'kind', 'x', 'y', 'w', 'h', 'dx', 'dy', 'm', 'runs', 'src', 'alt', 'url', 'link', 'name', 'tag', 'peek', 'poster', 'pin', 'lock', 'hide', 'hideM', 'submitLabel', 'successText']); const o = {}; for (const k in S.styleClip.s) if (!skip.has(k)) o[k] = S.styleClip.s[k]; apply(o, null); panels(); }
+  function pasteStyle() { if (!S.styleClip) return; const skip = new Set(['id', 'kind', 'x', 'y', 'w', 'h', 'dx', 'dy', 'm', 'runs', 'src', 'alt', 'rows', 'starts', 'url', 'link', 'name', 'tag', 'peek', 'poster', 'pin', 'lock', 'hide', 'hideM', 'submitLabel', 'successText']); const o = {}; for (const k in S.styleClip.s) if (!skip.has(k)) o[k] = S.styleClip.s[k]; apply(o, null); panels(); }
   document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === 'KeyV' && S.sel.size && !S.edit) { e.preventDefault(); pasteStyle(); } if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === 'KeyC' && S.sel.size && !S.edit) { e.preventDefault(); copyStyle(); } });
 
   // ---------- pages ----------
@@ -848,7 +895,7 @@
   }
   async function deletePage() { const p = page(); if (!(await ask('Delete this page?', `“${p.title}” and everything on it will be removed from the draft. You can undo this.`, 'Delete page', 'danger'))) return; const back = 'home'; mutate(null, () => { S.content.pages = S.content.pages.filter((x) => x !== p); S.content.projects = S.content.projects.filter((x) => x !== p); S.page = back; }); openPage(back); }
   async function loadStarter() {
-    const has = items().length > 0; if (has && !(await ask('Replace with the starter layout?', 'This replaces every page in the draft. The live site stays as it is, and you can undo.', 'Replace'))) return;
+    const has = pages().some((p) => (p.canvas ? p.canvas.items : p.blocks || []).length); if (has && !(await ask('Replace with the starter layout?', 'This replaces every page in the draft. The live site stays as it is, and you can undo.', 'Replace'))) return;
     try { const c = await api('GET', '/starter'); mutate(null, () => { const keep = S.content.settings; S.content = c; S.content.settings = { ...c.settings, ...keep, siteTitle: keep.siteTitle || c.settings.siteTitle }; }); nodes.clear(); openPage('home'); } catch (e) { toast(e.message, 'err'); }
   }
 
@@ -856,7 +903,10 @@
   async function preview() { stopEdit(); const w = window.open('about:blank', '_blank'); try { await flush(); } catch (e) { toast(e.message, 'err'); } if (w) { w.opener = null; w.location = `/admin/preview${pathOf(page())}`.replace(/\/$/, ''); } }
   async function publish() {
     stopEdit(); const live = S.git && S.git.enabled;
-    if (!(await ask('Publish your site?', live ? 'Visitors will see this version in about a minute.' : 'Visitors will see this version straight away.', 'Publish'))) return;
+    if (live && !S.git.main) { toast(`This copy of the site is on the “${S.git.branch}” branch, so publishing would not reach your live site. Switch it to main first.`, 'err'); return; }
+    const left = [...new Set([['every page', S.content.shared.items], ...pages().filter((p) => p.canvas).map((p) => [p.title, p.canvas.items])].filter(([, l]) => l.some((i) => i.ph && !i.hide)).map(([t]) => t))];
+    const note = left.length ? `Starter text is still on: ${left.join(', ')}. ` : '';
+    if (!(await ask('Publish your site?', note + (live ? 'Visitors will see this version in about a minute.' : 'Visitors will see this version straight away.'), 'Publish'))) return;
     ui.publish.disabled = true; ui.publish.textContent = 'Publishing…';
     try {
       await flush(); const r = await api('POST', '/publish'); S.rev = r.rev; S.dirty = r.dirty; S.publishedAt = r.publishedAt;
@@ -868,6 +918,7 @@
   // ---------- start ----------
   Promise.all([api('GET', '/site'), api('GET', '/git').catch(() => null)]).then(([r, git]) => {
     Object.assign(S, { content: r.content, rev: r.rev, dirty: r.dirty, publishedAt: r.publishedAt, git });
+    const at = decodeURIComponent(location.hash.slice(1)); if (pages().some((p) => p.id === at)) S.page = at;
     ['inter'].forEach(ensureFont); shell(); render(); panels();
     document.fonts.ready.then(() => { refit(); overlay(); });
   }).catch((e) => { $app.textContent = ''; $app.append(h('p', { class: 'loading', text: e.message })); });
