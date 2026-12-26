@@ -53,6 +53,17 @@ Forgot the password? Run `npm run set-password` on the server.
 Edits autosave to a **draft** and undo works across everything. **Settings** (`/admin/manage`) has page order, projects, media, messages, versions, contact form, web address and password.
 Every publish is kept (last 20) under Versions.
 
+### On your phone, with one link
+
+```bash
+npm run share
+```
+
+Starts the editor and prints a private link that opens it from any device with no login. **Anyone with the link can edit and publish the site**, so treat it like a password. `npm run share -- --new` makes a new link and stops the old one.
+It needs [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) (free, no account). The link works while the computer is awake and the command is running, and its address changes on every start.
+
+On a phone: swipe to scroll, tap to select, drag what is selected, tap again to type.
+
 Layout, CSS and markup for grid pages come from one file, `public/canvas.js`, used by the editor, the server and the static build. Item settings are field specs there; the server rebuilds everything from those specs (`lib/canvas.js`).
 Typefaces are self-hosted in `public/fonts/` (open licenses, see `LICENSES.txt`) and only the ones in use are shipped.
 

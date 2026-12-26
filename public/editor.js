@@ -29,6 +29,7 @@
     grid: 'M4 3v14M8 3v14M12 3v14M16 3v14', desktop: 'M2.5 4h15v9.5h-15zM7 17h6', phone: 'M6 2.5h8v15H6z', lock: 'M5 9h10v7H5zM7 9V6.5a3 3 0 016 0V9', pin: 'M10 12v5M6 12h8l-1.5-3V4h-5v5z',
     al: 'M3 5h14M3 10h8M3 15h11', ac: 'M3 5h14M6 10h8M4.5 15h11', ar: 'M3 5h14M9 10h8M6 15h11', aj: 'M3 5h14M3 10h14M3 15h14',
     vt: 'M3 3h14M10 7v10M7 10l3-3 3 3', vm: 'M3 10h14M10 2v5M10 13v5', vb: 'M3 17h14M10 3v10M7 10l3 3 3-3',
+    check: 'M4 10.5l4 4 8-9', sliders: 'M3 6h8M15 6h2M13 4v4M3 14h2M9 14h8M7 12v4',
     up: 'M10 16V4M5 9l5-5 5 5', down: 'M10 4v12M5 11l5 5 5-5', dup: 'M7 7h10v10H7zM13 7V3H3v10h4', trash: 'M4 6h12M8 6V4h4v2M5.5 6l1 11h7l1-11', plus: 'M10 4v12M4 10h12', x: 'M5 5l10 10M15 5L5 15', hide: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5zM4 16L16 4',
   };
   function icon(name) {
@@ -157,6 +158,16 @@
 
   // ---------- shell ----------
   const ui = {};
+  // Narrow screens: the page fills the screen, and the two side panels open as sheets from a bar at the bottom.
+  const slim = window.matchMedia('(max-width: 760px)');
+  function sheet(name) { ui.sheetOpen = ui.sheetOpen === name ? null : name; $app.dataset.sheet = ui.sheetOpen || ''; hint(); requestAnimationFrame(() => { refit(); overlay(); reveal(); }); }
+  function reveal(block) { const it = selected()[0]; const n = it && nodes.get(it.id); if (n && slim.matches) { n.el.scrollIntoView({ block: block || 'nearest' }); overlay(); } }
+  function bar() {
+    if (!ui.bar) return;
+    const it = S.sel.size === 1 ? selected()[0] : null; const b = (ic, t, fn, on) => h('button', { type: 'button', class: `bb${on ? ' on' : ''}`, 'aria-pressed': on === undefined ? null : String(!!on), onclick: fn }, icon(ic), h('span', { text: t }));
+    const act = S.edit ? b('check', 'Done', () => stopEdit()) : !it || it.lock ? null : it.kind === 'text' ? b('text', 'Edit text', () => { if (ui.sheetOpen) sheet(null); startEdit(it); }) : it.kind === 'table' && it.rows.length ? b('table', 'Edit cell', () => { if (ui.sheetOpen) sheet(null); startCell(it, clamp(S.row || 0, 0, it.rows.length - 1), 0); }) : it.kind === 'image' || it.kind === 'video' ? b(it.kind, it.src ? 'Replace' : 'Choose', () => chooseMedia(it.kind).then((n) => n && setMedia(it, n))) : null;
+    ui.bar.replaceChildren(...[b('plus', 'Add', () => sheet('left'), ui.sheetOpen === 'left'), act, S.sel.size && !S.edit ? b('trash', 'Delete', removeSel) : null, b('sliders', S.sel.size ? 'Design' : 'Page', () => sheet('right'), ui.sheetOpen === 'right')].filter(Boolean));
+  }
   function shell() {
     $app.textContent = '';
     const ib = (ic, label, fn, extra) => h('button', { type: 'button', class: 'ib', title: label, 'aria-label': label, onclick: fn, ...extra }, icon(ic));
@@ -167,13 +178,14 @@
     ui.status = h('span', { class: 'status', 'aria-live': 'polite' });
     ui.publish = h('button', { type: 'button', class: 'btn primary', text: 'Publish', onclick: publish });
     const top = h('header', { class: 'top' },
-      h('div', { class: 'grp' }, ui.page, h('button', { type: 'button', class: 'btn', text: 'New page', onclick: newPage })),
+      h('div', { class: 'grp' }, ui.page, h('button', { type: 'button', class: 'btn wide-only', text: 'New page', onclick: newPage })),
       h('div', { class: 'grp mid' }, h('div', { class: 'seg' }, ui.desk, ui.mob), ui.guides, ui.undo, ui.redo),
-      h('div', { class: 'grp end' }, ui.status, h('a', { class: 'btn quiet', href: '/admin/manage', text: 'Settings' }), h('button', { type: 'button', class: 'btn', text: 'Preview', onclick: preview }), ui.publish));
+      h('div', { class: 'grp end' }, ui.status, h('a', { class: 'btn quiet', href: '/admin/manage', text: 'Settings' }), h('button', { type: 'button', class: 'btn wide-only', text: 'Preview', onclick: preview }), ui.publish));
     const add = [['text', 'Text', 'T'], ['image', 'Photo', 'I'], ['video', 'Video', 'V'], ['embed', 'Embed', 'E'], ['shape', 'Shape', 'S'], ['table', 'Table', 'B'], ['form', 'Form', '']];
     ui.left = h('div', { class: 'layers' });
     const left = h('nav', { class: 'left', 'aria-label': 'Add and layers' },
-      h('div', { class: 'adders' }, add.map(([k, label, key]) => h('button', { type: 'button', class: 'adder', 'data-add': k, title: key ? `Add ${label.toLowerCase()} (${key})` : `Add ${label.toLowerCase()}`, onclick: () => addItem(k) }, icon(k), h('span', { text: label })))),
+      h('div', { class: 'adders' }, add.map(([k, label, key]) => h('button', { type: 'button', class: 'adder', 'data-add': k, title: key ? `Add ${label.toLowerCase()} (${key})` : `Add ${label.toLowerCase()}`, onclick: () => { if (ui.sheetOpen) sheet(null); addItem(k); } }, icon(k), h('span', { text: label })))),
+      h('div', { class: 'slim-only' }, h('button', { type: 'button', class: 'btn', text: 'New page', onclick: newPage }), h('button', { type: 'button', class: 'btn', text: 'Preview', onclick: preview }), h('a', { class: 'btn', href: '/admin/manage', text: 'Settings' })),
       ui.left);
     ui.sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [ui.sheet];
     ui.frame = h('div', { class: 'frame' });
@@ -181,9 +193,9 @@
     ui.wrap = h('div', { class: 'frame-wrap' }, ui.frame, ui.over);
     ui.stage = h('div', { class: 'stage', tabindex: '0', 'aria-label': 'Page canvas' }, ui.wrap);
     ui.hint = h('p', { class: 'hint' });
-    ui.right = h('aside', { class: 'right', 'aria-label': 'Design' });
-    $app.append(top, left, h('div', { class: 'center' }, ui.stage, ui.hint), ui.right);
-    ui.stage.addEventListener('pointerdown', onDown);
+    ui.right = h('aside', { class: 'right', 'aria-label': 'Design' }); ui.bar = h('nav', { class: 'bar', 'aria-label': 'Tools' });
+    $app.append(top, left, h('div', { class: 'center' }, ui.stage, ui.hint), ui.right, ui.bar);
+    ui.stage.addEventListener('pointerdown', onDown); ui.stage.addEventListener('click', onTap);
     ui.stage.addEventListener('dblclick', onDouble);
     ui.stage.addEventListener('dragover', (e) => { e.preventDefault(); ui.stage.classList.add('drop'); });
     ui.stage.addEventListener('dragleave', () => ui.stage.classList.remove('drop'));
@@ -266,7 +278,7 @@
     marks(); overlay(); hint();
   }
   function marks() {
-    items().forEach((it) => { const n = nodes.get(it.id); if (n) { n.el.classList.toggle('off', S.frame === 'mobile' ? it.hideM : it.hide); n.el.classList.toggle('locked', it.lock); } });
+    items().forEach((it) => { const n = nodes.get(it.id); if (n) { n.el.classList.toggle('off', S.frame === 'mobile' ? it.hideM : it.hide); n.el.classList.toggle('locked', it.lock); n.el.classList.toggle('held', S.sel.has(it.id) && S.edit !== it.id && !it.lock); } });
   }
   function renderLegacy(p) {
     ui.sheet.replaceSync(''); nodes.clear(); ui.main = null;
@@ -333,26 +345,32 @@
       const w = el.offsetWidth; const hh = el.offsetHeight;
       const o = h('div', { class: `sel${S.edit === it.id ? ' editing' : ''}${isShared(it) ? ' shared' : ''}` });
       Object.assign(o.style, { width: `${w}px`, height: `${hh}px`, left: `${r.left - base.left + (r.width - w) / 2}px`, top: `${r.top - base.top + (r.height - hh) / 2}px`, rotate: `${rot}deg` });
-      if (sel.length === 1 && !S.edit && !it.lock && !(S.frame === 'mobile' && !phoneCustom())) HANDLES.forEach((d) => { if (it.bleed && /[ew]/.test(d)) return; o.append(h('b', { class: `hd ${d}`, 'data-h': d })); });
+      if (sel.length === 1 && !S.edit && !it.lock && !(S.frame === 'mobile' && !phoneCustom())) (touch ? ['e', 's', 'w'] : HANDLES).forEach((d) => { if (it.bleed && /[ew]/.test(d)) return; o.append(h('b', { class: `hd ${d}`, 'data-h': d })); });
       ui.over.append(o);
     });
   }
   function hint() {
-    let t = '';
+    bar(); let t = '';
+    if (touch) { ui.hint.textContent = t = S.cell || S.edit || ui.sheetOpen ? '' : S.sel.size ? 'Drag to move. Tap again to edit.' : ''; ui.hint.hidden = !t; return; }
     if (S.cell) t = 'Tab moves to the next cell. Esc when done.';
     else if (S.edit) t = `Select letters to style just those. ${isMac ? '⌥' : 'Alt+'}←/→ kerns at the cursor. Esc when done.`;
     else if (S.frame === 'mobile' && page().canvas && page().canvas.phone === 'auto') t = 'Phone layout stacks automatically. Drag anything to arrange it by hand.';
     else if (S.sel.size) t = `Drag to move on the grid. Hold ${isMac ? '⌘' : 'Ctrl'} to place freely. ${isMac ? '⌥' : 'Alt+'}arrows nudge by 1 px.`;
     ui.hint.textContent = t; ui.hint.hidden = !t;
   }
-  function select(ids, keepTab) { S.sel = new Set(ids); overlay(); hint(); if (!keepTab) panels(); }
+  function select(ids, keepTab) { S.sel = new Set(ids); marks(); overlay(); hint(); if (!keepTab) panels(); }
 
   // ---------- pointer: select, move, resize ----------
+  // By touch, a swipe scrolls the page, a tap selects, and only something already selected can be dragged.
+  let touch = window.matchMedia('(pointer: coarse)').matches; let slid = false;
   function onDown(e) {
     if (e.button !== 0 || !ui.main) return;
+    touch = e.pointerType === 'touch'; slid = false;
+    if (touch && !e.isPrimary) return;
     const hd = e.target.closest('.hd');
     if (hd) return startResize(e, hd.dataset.h);
     const el = e.target.closest('.cv-item');
+    if (touch) { if (!S.edit && el && S.sel.has(el.id.slice(2)) && !el.classList.contains('locked')) startMove(e); return; }
     if (S.edit) { if (el && el.id === `i-${S.edit}` && (!S.cell || e.target.closest('.td') === cellOf())) return; stopEdit(); }
     if (e.target.closest('.blank')) return;
     document.activeElement && document.activeElement !== document.body && document.activeElement.blur();
@@ -363,6 +381,16 @@
     if (!S.sel.has(id)) select([id]);
     startMove(e);
   }
+  function onTap(e) {
+    if (!touch || slid || !ui.main || e.target.closest('.blank,.hd')) return;
+    const el = e.target.closest('.cv-item'); const td = e.target.closest('.td');
+    if (S.edit) { if (el && el.id === `i-${S.edit}` && (!S.cell || td === cellOf())) return; stopEdit(); }
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    const it = el && !el.classList.contains('locked') && item(el.id.slice(2)); if (!it) return select([]);
+    if (!S.sel.has(it.id)) { if (it.kind === 'table' && td) S.row = +td.dataset.r; return select([it.id]); }
+    if (ui.sheetOpen) sheet(null);
+    if (it.kind === 'text') startEdit(it, e); else if (it.kind === 'table' && td) startCell(it, +td.dataset.r, +td.dataset.c, e);
+  }
   function track(e, move, end) {
     const x0 = e.clientX; const y0 = e.clientY; const s0 = ui.stage.scrollTop; let last = e; let on = false; let raf = 0;
     const tick = () => {
@@ -371,7 +399,7 @@
       if (on && v) { ui.stage.scrollTop += v; run(); raf = requestAnimationFrame(tick); }
     };
     const run = () => move(last.clientX - x0, last.clientY - y0 + ui.stage.scrollTop - s0, last);
-    const mv = (ev) => { last = ev; if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return; on = true; S.busy = true; run(); if (!raf) raf = requestAnimationFrame(tick); };
+    const mv = (ev) => { last = ev; if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return; on = true; slid = true; S.busy = true; run(); if (!raf) raf = requestAnimationFrame(tick); };
     const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); cancelAnimationFrame(raf); S.busy = false; if (end) end(on); };
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   }
@@ -396,7 +424,7 @@
       }));
     }, (moved) => {
       ui.frame.classList.remove('dragging');
-      if (moved) panels(); else if (S.sel.size > 1 && !e.shiftKey) { const el = e.target.closest('.cv-item'); if (el) select([el.id.slice(2)]); }
+      if (moved) panels(); else if (touch) return; else if (S.sel.size > 1 && !e.shiftKey) { const el = e.target.closest('.cv-item'); if (el) select([el.id.slice(2)]); }
     });
   }
   function startResize(e, d) {
@@ -606,9 +634,9 @@
     if (kind === 'table') { it.w = g.cols; const q = Math.max(1, Math.floor(g.cols / 4)); it.starts = [0, 1, 2, 3].map((i) => i * q + 1).join(' '); it.rows = [['Year', 'Project', 'Role', 'Link'], ['2026', 'Project title', 'Design', '']].map((c) => ({ c, l: '' })); }
     if (kind === 'form') it.w = Math.min(g.cols, half + 1);
     if (kind === 'embed') { it.w = Math.min(g.cols, half * 2); const url = await askEmbed(''); if (!url) return; it.url = url; const m = metrics(); it.h = S.frame === 'desktop' ? Math.round((it.w * m.step - m.gap) / m.k * 9 / 16 / g.rowH) : it.h; }
-    if ((kind === 'image' || kind === 'video') && !it.src) { const up = await chooseMedia(kind); if (!up) return; place([it]); setMedia(it, up); return; }
+    if ((kind === 'image' || kind === 'video') && !it.src) { const up = await chooseMedia(kind); if (!up) return; place([it]); setMedia(it, up); reveal('center'); return; }
     place([it]);
-    if (kind === 'text' && S.frame === 'desktop') { fit([it], true); startEdit(item(it.id)); }
+    if (kind === 'text') { fit([it], true); startEdit(item(it.id)); } reveal('center');
   }
   function askEmbed(cur) {
     const inp = h('input', { type: 'url', value: cur, placeholder: 'https://youtu.be/…', 'aria-label': 'Link', class: 'wide-in' }); const err = h('p', { class: 'err', role: 'alert' });
@@ -743,7 +771,7 @@
   const label = (it) => it.name || (it.kind === 'table' && it.rows.length ? it.rows[0].c.filter(Boolean).join(', ').slice(0, 40) : '') || (it.kind === 'text' ? C.plain(it).replace(/\s+/g, ' ').trim().slice(0, 40) || 'Empty text' : C.KINDS[it.kind].label);
   function layers() {
     ui.left.textContent = ''; if (!page().canvas) return;
-    const list = (title, l) => l.length && ui.left.append(h('h2', { text: title }), h('ul', null, [...l].reverse().map((it) => h('li', null, h('button', { type: 'button', class: `layer${S.sel.has(it.id) ? ' on' : ''}${it.hide ? ' off' : ''}`, 'aria-pressed': String(S.sel.has(it.id)), onclick: (e) => { stopEdit(); if (e.shiftKey) select([...S.sel, it.id]); else { select([it.id]); const n = nodes.get(it.id); if (n) n.el.scrollIntoView({ block: 'nearest' }); overlay(); } } }, icon(it.kind), h('span', { text: label(it) }), it.lock ? icon('lock') : it.pin ? icon('pin') : null)))));
+    const list = (title, l) => l.length && ui.left.append(h('h2', { text: title }), h('ul', null, [...l].reverse().map((it) => h('li', null, h('button', { type: 'button', class: `layer${S.sel.has(it.id) ? ' on' : ''}${it.hide ? ' off' : ''}`, 'aria-pressed': String(S.sel.has(it.id)), onclick: (e) => { stopEdit(); if (ui.sheetOpen) sheet(null); if (e.shiftKey) select([...S.sel, it.id]); else { select([it.id]); const n = nodes.get(it.id); if (n) n.el.scrollIntoView({ block: 'nearest' }); overlay(); } } }, icon(it.kind), h('span', { text: label(it) }), it.lock ? icon('lock') : it.pin ? icon('pin') : null)))));
     list('On every page', S.content.shared.items); list('This page', page().canvas.items);
   }
 
@@ -757,7 +785,7 @@
     inp.addEventListener('focus', () => inp.select());
     inp.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); put((parseFloat(inp.value) || 0) + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1)); } if (e.key === 'Enter') inp.blur(); });
     const cap = h('span', { class: 'cap', title: 'Drag to change', text: lab });
-    cap.addEventListener('pointerdown', (e) => { e.preventDefault(); const v0 = parseFloat(show()) || 0; const mv = (ev) => put(v0 + Math.round((ev.clientX - e.clientX) / 3) * step); const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); }; window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); });
+    cap.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; e.preventDefault(); const v0 = parseFloat(show()) || 0; const mv = (ev) => put(v0 + Math.round((ev.clientX - e.clientX) / 3) * step); const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); }; window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); });
     return h('label', { class: 'num' }, cap, inp, o.unit ? h('span', { class: 'unit', text: o.unit }) : null);
   }
   function pick(lab, val, opts, set) { const s = h('select', { 'aria-label': lab }, opts.map(([v, t]) => h('option', { value: v, text: t }))); s.value = val; s.addEventListener('change', () => set(s.value)); return s; }
@@ -806,12 +834,14 @@
       btn('up', 'Bring forward (])', () => order(1)), btn('down', 'Send backward ([)', () => order(-1)), btn('lock', it.lock ? 'Unlock' : 'Lock', () => { apply({ lock: !it.lock }); panels(); }, it.lock), btn('dup', `Duplicate (${MOD}D)`, duplicate), btn('trash', 'Delete', removeSel))));
 
     if (all('text')) {
+      const desk = (t) => num(t, () => g('size'), set('size'), { min: 4, max: 800, unit: 'px' });
+      const phoneSz = () => num('Phone size', () => it.sizeM || undefined, (v) => apply({ sizeM: v }), { min: 0, max: 400, placeholder: 'Auto', empty: 0 });
       const f = C.fontInfo(g('font') || S.content.shared.style.font, S.content.shared);
       P.append(sect('Type',
         fontPick(g('font'), set('font'), `Site typeface (${C.fontInfo(S.content.shared.style.font, S.content.shared).label})`),
-        two(num('Size', () => g('size'), set('size'), { min: 4, max: 800, unit: 'px' }), num('Weight', () => g('weight'), set('weight'), { min: f.min, max: f.max, step: 10 })),
+        two(S.frame === 'mobile' && !hasRange() ? phoneSz() : desk('Size'), num('Weight', () => g('weight'), set('weight'), { min: f.min, max: f.max, step: 10 })),
         two(num('Leading', () => it.lead, set('lead'), { min: 0.5, max: 4, step: 0.01 }), num('Tracking', () => g('track'), set('track'), { min: -300, max: 2000, step: 1 })),
-        two(num('Word space', () => it.word, set('word'), { min: -500, max: 3000, step: 5 }), hasRange() ? num('Shift up', () => g('shift') || 0, (v) => apply({ shift: v || '' }), { min: -400, max: 400, step: 5 }) : num('Phone size', () => it.sizeM || undefined, (v) => apply({ sizeM: v }), { min: 0, max: 400, placeholder: 'Auto', empty: 0 })),
+        two(num('Word space', () => it.word, set('word'), { min: -500, max: 3000, step: 5 }), hasRange() ? num('Shift up', () => g('shift') || 0, (v) => apply({ shift: v || '' }), { min: -400, max: 400, step: 5 }) : S.frame === 'mobile' ? desk('Desktop size') : phoneSz()),
         h('div', { class: 'line' }, seg('Align', it.align, [['left', 'al', 'Align left'], ['center', 'ac', 'Align center'], ['right', 'ar', 'Align right'], ['justify', 'aj', 'Justify']], set('align')), seg('Vertical', it.valign, [['top', 'vt', 'Top'], ['middle', 'vm', 'Middle'], ['bottom', 'vb', 'Bottom']], set('valign'))),
         h('div', { class: 'line' }, seg('Case', it.caps, [['none', 'Aa', 'As typed'], ['uppercase', 'AA', 'Uppercase'], ['lowercase', 'aa', 'Lowercase'], ['capitalize', 'Ab', 'Title case']], set('caps')), h('button', { type: 'button', class: `ib tx-i${g('italic') ? ' on' : ''}`, title: 'Italic', 'aria-label': 'Italic', 'aria-pressed': String(!!g('italic')), onclick: () => { apply({ italic: !g('italic') }); panels(); } }, 'I'), h('button', { type: 'button', class: `ib tx-u${g('deco') === 'underline' ? ' on' : ''}`, title: 'Underline', 'aria-label': 'Underline', 'aria-pressed': String(g('deco') === 'underline'), onclick: () => { apply({ deco: g('deco') === 'underline' ? 'none' : 'underline' }); panels(); } }, 'U'), h('button', { type: 'button', class: `ib tx-s${g('deco') === 'line-through' ? ' on' : ''}`, title: 'Strikethrough', 'aria-label': 'Strikethrough', 'aria-pressed': String(g('deco') === 'line-through'), onclick: () => { apply({ deco: g('deco') === 'line-through' ? 'none' : 'line-through' }); panels(); } }, 'S')),
         h('div', { class: 'line' }, check('Font kerning', it.kern, set('kern')), check('Balance lines', it.balance, set('balance'))),
@@ -919,6 +949,7 @@
   Promise.all([api('GET', '/site'), api('GET', '/git').catch(() => null)]).then(([r, git]) => {
     Object.assign(S, { content: r.content, rev: r.rev, dirty: r.dirty, publishedAt: r.publishedAt, git });
     const at = decodeURIComponent(location.hash.slice(1)); if (pages().some((p) => p.id === at)) S.page = at;
+    if (slim.matches) { S.frame = 'mobile'; S.guides = false; }
     ['inter'].forEach(ensureFont); shell(); render(); panels();
     document.fonts.ready.then(() => { refit(); overlay(); });
   }).catch((e) => { $app.textContent = ''; $app.append(h('p', { class: 'loading', text: e.message })); });
