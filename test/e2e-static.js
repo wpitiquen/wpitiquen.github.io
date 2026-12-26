@@ -1,5 +1,5 @@
 // End-to-end test of the GitHub Pages flow: edit in the editor, publish, build static, browse the static site.
-// Usage: DATA_DIR=$(mktemp -d) SITE_DATA_DIR=/tmp/sd PORT=3101 node server.js > /tmp/server2.log &
+// Usage: STARTER=off DATA_DIR=$(mktemp -d) SITE_DATA_DIR=/tmp/sd PORT=3101 node server.js > /tmp/server2.log &
 //        node test/e2e-static.js   (needs playwright; set CHROME_PATH to use an installed Chrome)
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -30,7 +30,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('✗ FAIL:', m); } else co
   await page.goto(B + '/admin');
   const code = fs.readFileSync(LOG, 'utf8').match(/setup code: ([A-F0-9]+)/)[1];
   await page.fill('input[name=code]', code); await page.fill('input[name=password]', PW); await page.fill('input[name=confirm]', PW);
-  await page.click('button[type=submit]'); await page.waitForSelector('.topbar');
+  await page.click('button[type=submit]'); await page.waitForSelector('.stage'); await page.goto(B + '/admin/manage'); await page.waitForSelector('.topbar');
 
   // media
   await page.click('.side button:has-text("Media")');

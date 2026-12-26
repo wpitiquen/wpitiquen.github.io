@@ -12,6 +12,7 @@ const auth = require('./lib/auth');
 const media = require('./lib/media');
 const git = require('./lib/git');
 const render = require('./lib/render');
+const Canvas = require('./public/canvas');
 const { publicSchema } = require('./lib/blocks');
 const { referencedMedia, ValidationError, MEDIA_RE } = require('./lib/content');
 const { timingSafeEqualStr, safeUrl } = require('./lib/util');
@@ -39,6 +40,7 @@ app.use(helmet({
       fontSrc: ["'self'"],
       connectSrc: ["'self'"],
       mediaSrc: ["'self'"],
+      frameSrc: Canvas.FRAME_HOSTS,
       objectSrc: ["'none'"],
       baseUri: ["'none'"],
       formAction: ["'self'"],
@@ -51,13 +53,13 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 app.use((req, res, next) => {
-  res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()');
+  res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
   next();
 });
 
 // ---------- rate limits ----------
 const limiter = (opts) => rateLimit({ standardHeaders: 'draft-8', legacyHeaders: false, ...opts });
-app.use(limiter({ windowMs: 60 * 1000, limit: 300 })); // general flood protection
+app.use(limiter({ windowMs: 60 * 1000, limit: 1200 })); // general flood protection
 const loginLimiter = limiter({
   windowMs: 15 * 60 * 1000, limit: 5, skipSuccessfulRequests: true,
   handler: (req, res) => res.status(429).type('html').send(render.loginPage({ token: auth.issuePreToken(res), error: 'Too many attempts. Wait 15 minutes and try again.' })),
@@ -70,7 +72,7 @@ const contactLimiter = limiter({
   windowMs: 60 * 60 * 1000, limit: 5,
   handler: (req, res) => res.redirect(303, `${returnPath(req.body && req.body._return)}?error=rate#contact`),
 });
-const apiLimiter = limiter({ windowMs: 60 * 1000, limit: 120 });
+const apiLimiter = limiter({ windowMs: 60 * 1000, limit: 300 });
 
 // ---------- static ----------
 app.use('/assets', express.static(path.join(__dirname, 'public'), { maxAge: PROD ? '7d' : 0, index: false, dotfiles: 'deny' }));
@@ -228,7 +230,11 @@ admin.get('/', (req, res) => {
   if (!store.getAuth()) return res.redirect(303, '/admin/setup');
   const s = auth.getSession(req);
   if (!s) return res.redirect(303, '/admin/login');
-  res.type('html').send(render.editorPage(s.csrf));
+  res.type('html').send(render.visualEditorPage(s.csrf));
+});
+// Everything that isn't page layout: site settings, domain, messages, versions, media library, password.
+admin.get('/manage', auth.requireAuth('page'), (req, res) => {
+  res.type('html').send(render.editorPage(auth.getSession(req).csrf));
 });
 
 // ---------- admin: draft preview ----------
@@ -242,7 +248,7 @@ admin.get(['/preview', '/preview/{*rest}'], auth.requireAuth('page'), (req, res)
 
 // ---------- admin: API ----------
 const api = express.Router();
-api.use(apiLimiter, express.json({ limit: '2mb' }), auth.requireAuth('api'));
+api.use(apiLimiter, express.json({ limit: '8mb' }), auth.requireAuth('api'));
 
 function siteState() {
   const d = store.getDraft();
@@ -254,6 +260,7 @@ api.get('/site', (req, res) => {
   const unread = store.getMessages().filter((m) => !m.read && !m.spam).length;
   res.json({ ...siteState(), schema: publicSchema(), unread });
 });
+api.get('/starter', (req, res) => res.json(require('./lib/starter').starter()));
 api.put('/site', async (req, res, next) => {
   try {
     await store.saveDraft(req.body && req.body.content, req.body && req.body.rev);
@@ -269,7 +276,7 @@ api.post('/history/:id/restore', async (req, res, next) => {
   try { await store.restoreToDraft(req.params.id); res.json(siteState()); } catch (e) { next(e); }
 });
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0, parts: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: media.MAX_VIDEO, files: 1, fields: 0, parts: 1 } });
 api.get('/media', (req, res) => {
   const used = new Set([...referencedMedia(store.getDraft().content), ...referencedMedia(store.getPublished().content)]);
   res.json(media.listMedia().map((m) => ({ ...m, used: used.has(m.name) })));
@@ -282,7 +289,7 @@ api.post('/media', upload.single('file'), (req, res, next) => {
 });
 api.delete('/media/:name', (req, res) => {
   const used = new Set([...referencedMedia(store.getDraft().content), ...referencedMedia(store.getPublished().content)]);
-  if (used.has(req.params.name)) return res.status(409).json({ error: 'This image is still used on the site (draft or live). Remove it from those blocks and publish first.' });
+  if (used.has(req.params.name)) return res.status(409).json({ error: 'This file is still used on the site (draft or live). Remove it from those pages and publish first.' });
   if (!media.deleteMedia(req.params.name)) return res.status(404).json({ error: 'Not found.' });
   res.json({ ok: true });
 });
@@ -329,7 +336,7 @@ app.use((err, req, res, _next) => {
   let status = err.status || err.statusCode || 500;
   let msg = status < 500 || err.expose ? err.message : 'Something went wrong.';
   if (err instanceof ValidationError) { status = 400; msg = err.message; }
-  if (err instanceof multer.MulterError) { status = 400; msg = err.code === 'LIMIT_FILE_SIZE' ? 'Images must be 10 MB or smaller.' : 'Upload rejected.'; }
+  if (err instanceof multer.MulterError) { status = 400; msg = err.code === 'LIMIT_FILE_SIZE' ? 'That file is too large. Videos can be up to 60 MB, images 20 MB.' : 'Upload rejected.'; }
   if (err.type === 'entity.too.large') msg = 'That request was too large.';
   if (status >= 500) console.error(err);
   if (req.originalUrl.startsWith('/admin/api')) return res.status(status).json({ error: msg });

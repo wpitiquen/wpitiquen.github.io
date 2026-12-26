@@ -36,7 +36,7 @@ form.inline { display: inline; margin: 0; }
 
 /* shell */
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 1rem; padding: .6rem 1.25rem; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.logo { font-size: .95rem; }
+.logo { font-size: .95rem; color: inherit; text-decoration: none; }
 .status { font-size: .85rem; color: var(--ok); }
 .status.warn { color: var(--warn); } .status.err { color: var(--danger); }
 .top-actions { margin-left: auto; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
