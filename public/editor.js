@@ -158,14 +158,24 @@
 
   // ---------- shell ----------
   const ui = {};
-  // Narrow screens: the page fills the screen, and the two side panels open as sheets from a bar at the bottom.
-  const slim = window.matchMedia('(max-width: 760px)');
+  // Small windows: the page gets the space, and the side panels open one at a time from a bar at the bottom.
+  // On phones (tiny) they are sheets over the lower half and the phone layout is shown.
+  const slim = window.matchMedia('(max-width: 1100px)'); const tiny = window.matchMedia('(max-width: 760px)');
+  const away = () => { if (ui.sheetOpen && tiny.matches) sheet(null); else if (ui.sheetOpen === 'left' && slim.matches) sheet('right'); }; // clear the way for the page
+  let wideFrame = 'desktop';
+  function resized(e) {
+    if (!ui.main) return;
+    ui.sheetOpen = tiny.matches ? null : 'right'; $app.dataset.sheet = ui.sheetOpen || '';
+    if (e.media === tiny.media) { if (tiny.matches) wideFrame = S.frame; const f = tiny.matches ? 'mobile' : wideFrame; if (f !== S.frame) setFrame(f); }
+    hint(); overlay();
+  }
+  slim.addEventListener('change', resized); tiny.addEventListener('change', resized);
   function sheet(name) { ui.sheetOpen = ui.sheetOpen === name ? null : name; $app.dataset.sheet = ui.sheetOpen || ''; hint(); requestAnimationFrame(() => { refit(); overlay(); reveal(); }); }
   function reveal(block) { const it = selected()[0]; const n = it && nodes.get(it.id); if (n && slim.matches) { n.el.scrollIntoView({ block: block || 'nearest' }); overlay(); } }
   function bar() {
     if (!ui.bar) return;
     const it = S.sel.size === 1 ? selected()[0] : null; const b = (ic, t, fn, on) => h('button', { type: 'button', class: `bb${on ? ' on' : ''}`, 'aria-pressed': on === undefined ? null : String(!!on), onclick: fn }, icon(ic), h('span', { text: t }));
-    const act = S.edit ? b('check', 'Done', () => stopEdit()) : !it || it.lock ? null : it.kind === 'text' ? b('text', 'Edit text', () => { if (ui.sheetOpen) sheet(null); startEdit(it); }) : it.kind === 'table' && it.rows.length ? b('table', 'Edit cell', () => { if (ui.sheetOpen) sheet(null); startCell(it, clamp(S.row || 0, 0, it.rows.length - 1), 0); }) : it.kind === 'image' || it.kind === 'video' ? b(it.kind, it.src ? 'Replace' : 'Choose', () => chooseMedia(it.kind).then((n) => n && setMedia(it, n))) : null;
+    const act = S.edit ? b('check', 'Done', () => stopEdit()) : !it || it.lock ? null : it.kind === 'text' ? b('text', 'Edit text', () => { away(); startEdit(it); }) : it.kind === 'table' && it.rows.length ? b('table', 'Edit cell', () => { away(); startCell(it, clamp(S.row || 0, 0, it.rows.length - 1), 0); }) : it.kind === 'image' || it.kind === 'video' ? b(it.kind, it.src ? 'Replace' : 'Choose', () => chooseMedia(it.kind).then((n) => n && setMedia(it, n))) : null;
     ui.bar.replaceChildren(...[b('plus', 'Add', () => sheet('left'), ui.sheetOpen === 'left'), act, S.sel.size && !S.edit ? b('trash', 'Delete', removeSel) : null, b('sliders', S.sel.size ? 'Design' : 'Page', () => sheet('right'), ui.sheetOpen === 'right')].filter(Boolean));
   }
   function shell() {
@@ -184,7 +194,7 @@
     const add = [['text', 'Text', 'T'], ['image', 'Photo', 'I'], ['video', 'Video', 'V'], ['embed', 'Embed', 'E'], ['shape', 'Shape', 'S'], ['table', 'Table', 'B'], ['form', 'Form', '']];
     ui.left = h('div', { class: 'layers' });
     const left = h('nav', { class: 'left', 'aria-label': 'Add and layers' },
-      h('div', { class: 'adders' }, add.map(([k, label, key]) => h('button', { type: 'button', class: 'adder', 'data-add': k, title: key ? `Add ${label.toLowerCase()} (${key})` : `Add ${label.toLowerCase()}`, onclick: () => { if (ui.sheetOpen) sheet(null); addItem(k); } }, icon(k), h('span', { text: label })))),
+      h('div', { class: 'adders' }, add.map(([k, label, key]) => h('button', { type: 'button', class: 'adder', 'data-add': k, title: key ? `Add ${label.toLowerCase()} (${key})` : `Add ${label.toLowerCase()}`, onclick: () => { away(); addItem(k); } }, icon(k), h('span', { text: label })))),
       h('div', { class: 'slim-only' }, h('button', { type: 'button', class: 'btn', text: 'New page', onclick: newPage }), h('button', { type: 'button', class: 'btn', text: 'Preview', onclick: preview }), h('a', { class: 'btn', href: '/admin/manage', text: 'Settings' })),
       ui.left);
     ui.sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [ui.sheet];
@@ -388,7 +398,7 @@
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     const it = el && !el.classList.contains('locked') && item(el.id.slice(2)); if (!it) return select([]);
     if (!S.sel.has(it.id)) { if (it.kind === 'table' && td) S.row = +td.dataset.r; return select([it.id]); }
-    if (ui.sheetOpen) sheet(null);
+    away();
     if (it.kind === 'text') startEdit(it, e); else if (it.kind === 'table' && td) startCell(it, +td.dataset.r, +td.dataset.c, e);
   }
   function track(e, move, end) {
@@ -771,7 +781,7 @@
   const label = (it) => it.name || (it.kind === 'table' && it.rows.length ? it.rows[0].c.filter(Boolean).join(', ').slice(0, 40) : '') || (it.kind === 'text' ? C.plain(it).replace(/\s+/g, ' ').trim().slice(0, 40) || 'Empty text' : C.KINDS[it.kind].label);
   function layers() {
     ui.left.textContent = ''; if (!page().canvas) return;
-    const list = (title, l) => l.length && ui.left.append(h('h2', { text: title }), h('ul', null, [...l].reverse().map((it) => h('li', null, h('button', { type: 'button', class: `layer${S.sel.has(it.id) ? ' on' : ''}${it.hide ? ' off' : ''}`, 'aria-pressed': String(S.sel.has(it.id)), onclick: (e) => { stopEdit(); if (ui.sheetOpen) sheet(null); if (e.shiftKey) select([...S.sel, it.id]); else { select([it.id]); const n = nodes.get(it.id); if (n) n.el.scrollIntoView({ block: 'nearest' }); overlay(); } } }, icon(it.kind), h('span', { text: label(it) }), it.lock ? icon('lock') : it.pin ? icon('pin') : null)))));
+    const list = (title, l) => l.length && ui.left.append(h('h2', { text: title }), h('ul', null, [...l].reverse().map((it) => h('li', null, h('button', { type: 'button', class: `layer${S.sel.has(it.id) ? ' on' : ''}${it.hide ? ' off' : ''}`, 'aria-pressed': String(S.sel.has(it.id)), onclick: (e) => { stopEdit(); away(); if (e.shiftKey) select([...S.sel, it.id]); else { select([it.id]); const n = nodes.get(it.id); if (n) n.el.scrollIntoView({ block: 'nearest' }); overlay(); } } }, icon(it.kind), h('span', { text: label(it) }), it.lock ? icon('lock') : it.pin ? icon('pin') : null)))));
     list('On every page', S.content.shared.items); list('This page', page().canvas.items);
   }
 
@@ -795,7 +805,7 @@
   function siteColors() { const s = new Set(); JSON.stringify(S.content).replace(/"(#[0-9a-f]{6})"/g, (m, c) => { s.add(c); return m; }); return [...s].slice(0, 14); }
   function color(lab, val, set, o) {
     o = o || {}; const native = h('input', { type: 'color', value: val || o.fallback || '#000000', 'aria-label': lab }); const hex = h('input', { type: 'text', class: 'hex', value: val || '', placeholder: o.none || 'None', maxlength: 7, 'aria-label': `${lab} hex`, spellcheck: 'false' });
-    const sw = h('span', { class: `sw${val ? '' : ' none'}` }, native); const paint = (v) => { sw.classList.toggle('none', !v); native.style.setProperty('--c', v || 'transparent'); hex.value = v; if (v) native.value = v; }; paint(val || '');
+    const sw = h('span', { class: `swatch${val ? '' : ' none'}` }, native); const paint = (v) => { sw.classList.toggle('none', !v); native.style.setProperty('--c', v || 'transparent'); hex.value = v; if (v) native.value = v; }; paint(val || '');
     native.addEventListener('input', () => { set(native.value); paint(native.value); });
     hex.addEventListener('change', () => { let v = hex.value.trim().toLowerCase(); if (v && v[0] !== '#') v = `#${v}`; if (/^#[0-9a-f]{3}$/.test(v)) v = `#${[...v.slice(1)].map((c) => c + c).join('')}`; if (v === '' && !o.need) { set(''); paint(''); } else if (C.HEX.test(v)) { set(v); paint(v); } else hex.value = val || ''; });
     const dots = h('div', { class: 'dots' }, siteColors().map((c) => { const b = h('button', { type: 'button', class: 'dot', title: c, 'aria-label': `Use ${c}`, onclick: () => { set(c); paint(c); } }); b.style.background = c; return b; }));
@@ -949,8 +959,8 @@
   Promise.all([api('GET', '/site'), api('GET', '/git').catch(() => null)]).then(([r, git]) => {
     Object.assign(S, { content: r.content, rev: r.rev, dirty: r.dirty, publishedAt: r.publishedAt, git });
     const at = decodeURIComponent(location.hash.slice(1)); if (pages().some((p) => p.id === at)) S.page = at;
-    if (slim.matches) { S.frame = 'mobile'; S.guides = false; }
-    ['inter'].forEach(ensureFont); shell(); render(); panels();
+    if (tiny.matches) { S.frame = 'mobile'; S.guides = false; } else ui.sheetOpen = 'right';
+    ['inter'].forEach(ensureFont); shell(); $app.dataset.sheet = ui.sheetOpen || ''; render(); panels();
     document.fonts.ready.then(() => { refit(); overlay(); });
   }).catch((e) => { $app.textContent = ''; $app.append(h('p', { class: 'loading', text: e.message })); });
 })();
