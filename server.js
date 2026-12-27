@@ -181,6 +181,7 @@ function ensureSetupCode() {
 ensureSetupCode();
 
 admin.get('/setup', (req, res) => {
+  if (auth.getSession(req) || auth.resumeLink(req, res)) return res.redirect(303, '/admin');
   if (store.getAuth()) return res.redirect(303, '/admin/login');
   res.type('html').send(render.loginPage({ token: auth.issuePreToken(res), setup: true }));
 });
@@ -202,8 +203,8 @@ admin.post('/setup', form, setupLimiter, async (req, res, next) => {
 });
 
 admin.get('/login', (req, res) => {
+  if (auth.getSession(req) || auth.resumeLink(req, res)) return res.redirect(303, '/admin');
   if (!store.getAuth()) return res.redirect(303, '/admin/setup');
-  if (auth.getSession(req)) return res.redirect(303, '/admin');
   res.type('html').send(render.loginPage({ token: auth.issuePreToken(res) }));
 });
 admin.post('/login', form, loginLimiter, async (req, res, next) => {
@@ -227,14 +228,14 @@ admin.post('/logout', form, (req, res) => {
 });
 
 admin.get('/', (req, res) => {
-  if (!store.getAuth()) return res.redirect(303, '/admin/setup');
-  const s = auth.getSession(req);
+  const s = auth.getSession(req) || auth.resumeLink(req, res);
+  if (!s && !store.getAuth()) return res.redirect(303, '/admin/setup');
   if (!s) return res.redirect(303, '/admin/login');
   res.type('html').send(render.visualEditorPage(s.csrf));
 });
 // Everything that isn't page layout: site settings, domain, messages, versions, media library, password.
 admin.get('/manage', auth.requireAuth('page'), (req, res) => {
-  res.type('html').send(render.editorPage(auth.getSession(req).csrf));
+  res.type('html').send(render.editorPage(req.session.csrf));
 });
 
 // ---------- admin: draft preview ----------
@@ -309,6 +310,7 @@ api.post('/password', async (req, res, next) => {
   try {
     const { current, next: pw } = req.body || {};
     const rec = store.getAuth();
+    if (!rec) return res.status(400).json({ error: 'No password is set. This editor opens with your private link.' });
     if (!(await auth.verifyPassword(String(current || '').slice(0, 256), rec.password))) return res.status(400).json({ error: 'Current password is wrong.' });
     const problem = auth.passwordProblem(pw);
     if (problem) return res.status(400).json({ error: problem });
@@ -323,6 +325,15 @@ api.post('/password', async (req, res, next) => {
 api.use((req, res) => res.status(404).json({ error: 'Not found.' }));
 admin.use('/api', api);
 app.use('/admin', admin);
+
+// Private link. Answers with a page that moves on by itself: after a redirect from another app, browsers may
+// hold back the new SameSite=Strict cookie. A wrong key looks like any other missing page.
+const openLimiter = limiter({ windowMs: 15 * 60 * 1000, limit: 30, skipSuccessfulRequests: true });
+app.get('/open/:key', openLimiter, (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });
+  if (!auth.openLink(req.params.key, res)) return notFound(req, res);
+  res.type('html').send(render.openingPage());
+});
 
 // ---------- public pages (last, so they don't shadow anything) ----------
 app.get(['/', '/{*rest}'], (req, res) => {

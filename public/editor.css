@@ -71,3 +71,27 @@ body.ed #app { display: grid; grid-template: 48px minmax(0, 1fr) / 204px minmax(
 @media (max-width: 1080px) { body.ed #app { grid-template-columns: 150px minmax(0, 1fr) 248px; } .adders { grid-template-columns: repeat(2, 1fr); } .top .btn.quiet { display: none; } }
 
 .rowbar { display: flex; align-items: center; gap: 2px; } .rowbar span { flex: 1; color: var(--dim); }
+
+/* ---------- phones ---------- */
+.bar, .slim-only { display: none; }
+@media (pointer: coarse) {
+  .stage { touch-action: pan-x pan-y pinch-zoom; -webkit-touch-callout: none; } .frame .cv-item.held, .hd { touch-action: none; }
+  .hd { width: 13px; height: 13px; } .hd::after { inset: -14px; } .hd.n, .hd.ne, .hd.nw { top: -7px; } .hd.s, .hd.se, .hd.sw { bottom: -7px; } .hd.e, .hd.ne, .hd.se { right: -7px; } .hd.w, .hd.nw, .hd.sw { left: -7px; } .hd.n, .hd.s { left: calc(50% - 7px); } .hd.e, .hd.w { top: calc(50% - 7px); }
+  .cap { touch-action: auto; }
+}
+@media (max-width: 760px) {
+  body.ed, body.ed #app { height: 100dvh; }
+  body.ed #app { grid-template: 52px minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+  .wide-only, .top .btn.quiet, .top .grp.mid > .ib:not([aria-label^="Undo"]):not([aria-label^="Redo"]) { display: none; }
+  .top { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 0 10px; } .page-pick { max-width: 100%; min-width: 0; font-size: 16px !important; } .top .ib { width: 34px; height: 36px; }
+  .status { display: none; } .status.err { display: block; position: fixed; z-index: 80; inset: 52px 0 auto; margin: 0; padding: 8px 12px; background: var(--bad); color: #fff; white-space: normal; }
+  .stage { padding: 0 0 120px; } .frame .cv-item.off:not(.held) { opacity: 0 !important; pointer-events: none; } .frame-wrap:has(.frame.mobile) { width: 100%; } .frame .cv, .frame .cv-flow { min-height: calc(100dvh - 120px); }
+  .left, .right { display: none; grid-row: 3; grid-column: 1; height: 46dvh; border: 0; border-top: 1px solid var(--line); overscroll-behavior: contain; padding-bottom: 16px; }
+  #app[data-sheet=left] .left, #app[data-sheet=right] .right { display: block; }
+  .adders { grid-template-columns: repeat(4, 1fr); } .layer { padding: 11px 6px; } .slim-only { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); } .slim-only .btn { flex: 1; text-align: center; padding: 11px 8px; }
+  .right input[type=text], .right input:not([type]), .right select, .right textarea, .dlg input, .dlg select { font-size: 16px !important; } /* smaller text makes iPhones zoom in on focus */
+  .ib { width: 36px; height: 36px; } .head .ib { width: 34px; } .sw { width: 36px; height: 36px; } .dot { width: 26px; height: 26px; } .dots { gap: 8px; } .chk { min-height: 32px; } .chk input { width: 18px; height: 18px; } .sect summary { padding: 14px; font-size: 14px; } .cap { font-size: 12px; }
+  .bar { display: flex; grid-row: 4; border-top: 1px solid var(--line); background: #fff; padding: 4px 6px max(4px, env(safe-area-inset-bottom)); font: 12px/1.3 "pf-inter", system-ui, sans-serif; }
+  .bb { flex: 1; display: grid; justify-items: center; gap: 4px; padding: 7px 2px; border: 0; background: none; border-radius: 8px; font: inherit; color: var(--ink); } .bb .ic { width: 20px; height: 20px; } .bb.on { background: #dfe9ff; color: var(--pick); } .bb:focus-visible { outline: 2px solid var(--pick); }
+  .toast { bottom: 84px; width: max-content; }
+}

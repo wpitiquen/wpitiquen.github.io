@@ -6,6 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "share": "node scripts/share.js",
     "set-password": "node scripts/set-password.js",
     "build": "node scripts/build.js",
     "connect-domain": "node scripts/connect-domain.js",
