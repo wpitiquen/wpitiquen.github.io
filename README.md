@@ -49,6 +49,7 @@ Forgot the password? Run `npm run set-password` on the server.
 | Page | Background color, photo and tint, text color, address, search text. |
 | Whole site | Typeface, colors, number of columns, row height, gap and margin. Items marked **Show on every page** are shared. |
 | Phone | Stacks by itself. Switch to the phone view and drag something to arrange it by hand. |
+| Every size | Pages stretch with the window. Columns, photos and large type scale together; small type stops shrinking at a readable size, wraps, and its box grows and moves what is below it. Under 640 px the phone layout takes over. |
 
 Edits autosave to a **draft** and undo works across everything. **Settings** (`/admin/manage`) has page order, projects, media, messages, versions, contact form, web address and password.
 Every publish is kept (last 20) under Versions.

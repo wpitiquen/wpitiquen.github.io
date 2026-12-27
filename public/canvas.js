@@ -4,6 +4,9 @@
 // A page is a list of items on a column grid. Sizes are stored in "design pixels": pixels on a
 // 1440-wide desktop frame or a 390-wide phone frame. In CSS they become multiples of --u, one design
 // pixel at the current page width, so the whole composition scales with the screen.
+// On the finished site small type stops shrinking while it is still readable (--floor). It then wraps to
+// more lines, and rowTracks() lets the grid rows under it grow, so boxes keep hugging their text and
+// everything below moves down with its place on the grid intact.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Canvas = factory();
@@ -12,7 +15,7 @@
 
   const DESK = 1440;
   const PHONE = 390;
-  const BREAK = 820; // below this page width the phone layout is used
+  const BREAK = 640; // below this page width the phone layout is used
   const PHONE_COLS = 6;
 
   // id, label, group, min weight, max weight, has italic
@@ -232,7 +235,50 @@
     if (s.deco !== undefined) o += `text-decoration-line:${s.deco};`;
     return o;
   }
-  const sizeCss = (s) => `font-size:max(min(${n(s)}px,var(--floor)),${u(s)});`;
+  // Smallest size on screen: 13px for 14px type, a little more for larger type, so sizes stay distinct.
+  const sizeCss = (s, unit = '--u') => `font-size:max(min(${n(s)}px,calc(${n(1 + (s - 14) / 130)}*var(--floor))),calc(${n(s)}*var(${unit})));`;
+  // Phone type from this size up fills the width like a picture does; smaller type grows more slowly.
+  const BIG = 48;
+  const hugs = (item) => item.kind === 'text' || item.kind === 'table' || item.kind === 'form';
+  const phoneType = (item) => (item.kind === 'form' ? item.size : item.sizeM || phoneSize(item.size));
+
+  // Row heights for one page. Rows are fixed, except the last row of every text box, which grows when the
+  // text needs more room than it was given.
+  function rowTracks(items, rowH, phone) {
+    const at = (i) => (phone ? i.m : i);
+    const list = items.filter((i) => at(i) && !i.hide && !(phone && i.hideM));
+    const rows = [];
+    const rank = { u: 1, w: 2 }; // which unit wins when several items share a row
+    list.forEach((i) => {
+      const b = at(i); let unit = 'u';
+      if (phone && (i.kind !== 'shape' || i.shape === 'ellipse')) {
+        const lines = i.kind === 'text' ? (b.h * rowH) / (phoneType(i) * i.lead) : 9;
+        if (!hugs(i) || phoneType(i) >= BIG) unit = 'w';
+        else if (lines > 1.7 && !i.bg && (i.kind !== 'text' || i.valign === 'top')) unit = 'm'; // fewer lines on a wider phone: let the box shrink too
+      }
+      for (let y = b.y; y < b.y + b.h; y++) { const c = rows[y] || (rows[y] = {}); if (!c.unit || (rank[unit] || 0) > (rank[c.unit] || 0)) c.unit = unit; }
+      if (hugs(i)) rows[b.y + b.h - 1].grow = true;
+    });
+    const out = []; let last = ''; let count = 0;
+    const flush = () => { if (count) out.push(count > 1 ? `repeat(${count},${last})` : last); };
+    for (let y = 0; y < rows.length; y++) {
+      const c = rows[y] || { unit: 'u' };
+      const size = `calc(${n(rowH)}*var(--${c.unit}))`;
+      const t = c.grow ? `minmax(${size},auto)` : size;
+      if (t === last) count++; else { flush(); last = t; count = 1; }
+    }
+    flush();
+    return out.length ? `grid-template-rows:${out.join(' ')};` : '';
+  }
+  // Pictures keep their shape when text beside them grows. One that has text on top of it grows with the text.
+  function keepShape(items, rowH, phone) {
+    const at = (i) => (phone ? i.m : i);
+    const list = items.filter((i) => at(i) && !i.hide && !(phone && i.hideM));
+    return list.filter((i) => i.kind === 'image' || i.kind === 'video' || i.kind === 'embed' || (i.kind === 'shape' && i.shape === 'ellipse')).filter((i) => {
+      const a = at(i);
+      return !list.some((t) => { const b = at(t); return hugs(t) && b.y >= a.y && b.y < a.y + a.h && (i.bleed || t.bleed || (b.x < a.x + a.w && a.x < b.x + b.w)); });
+    }).map((i) => `#i-${i.id}{align-self:start;height:calc(${n(at(i).h * rowH)}*var(${phone ? '--w' : '--u'}));}`);
+  }
 
   function itemCss(item, z, shared, grid, mode) {
     const id = `#i-${item.id}`;
@@ -267,7 +313,7 @@
       css += `${id} .tb{${typeCss({ font: item.font, weight: item.weight, track: item.track, color: item.color }, shared)}${sizeCss(item.size)}line-height:${n(item.lead)};}` +
         `${id} .tr{border-top:${item.lineW ? `max(1px,${u(item.lineW)})` : '0'} solid ${item.line || 'currentColor'};padding:${u(item.gapY)} 0;}${id} .tr:last-child{border-bottom:${item.lineW ? `max(1px,${u(item.lineW)})` : '0'} solid ${item.line || 'currentColor'};}${item.top ? '' : `${id} .tr:first-child{border-top:0;}`}`;
       deskX += `${id} .tr{grid-template-columns:repeat(${Math.min(item.w, grid.cols)},minmax(0,1fr));column-gap:${u(grid.gap)};}` + at.map((a, i) => `${id} .c${i}{grid-column:${a}/${at[i + 1] || -1};}`).join('');
-      phoneX += `${id} .tb{${sizeCss(item.sizeM || phoneSize(item.size))}}`;
+      phoneX += `${id} .tb{${sizeCss(phoneType(item))}}`;
     } else if (item.kind === 'form') {
       css += `${id} .in{${typeCss({ font: item.font, color: item.color }, shared)}${sizeCss(item.size)}}`;
     }
@@ -279,7 +325,7 @@
     const m = item.m || null;
     let phone = phoneX;
     if (item.hideM && mode !== 'mobile') phone += `${id}{display:none;}`;
-    if (item.kind === 'text') phone += `${id} .tx{${sizeCss(item.sizeM || phoneSize(item.size))}}`;
+    if (item.kind === 'text') phone += `${id} .tx{${sizeCss(phoneType(item), phoneType(item) >= BIG ? '--w' : '--u')}}`;
     const auto = item.kind === 'text' || item.kind === 'form' || item.kind === 'table' ? '' : item.kind === 'embed' ? 'aspect-ratio:16/9;' :
       item.kind === 'shape' && item.shape === 'line' ? `height:max(1px,${u(item.thick)});` : `aspect-ratio:${n(Math.max(0.4, aspect(item, grid)))};`;
     phone += `.ph-auto ${id}{left:0;top:0;${auto}}`;
@@ -321,7 +367,10 @@
     if (st.active === 'fade') out += '.cv a[aria-current]{opacity:.45;}';
     let desk = gridCss('.cv-grid', g.cols, g.gap, g.margin, g.rowH);
     const pg = Math.min(g.gap, 12); const pmg = Math.max(12, Math.min(g.margin, 24));
-    let phone = `.cv>*{--u:calc(100cqw/${PHONE});--pm:${u(pmg)};}.ph-auto>*{--u:min(calc(100cqw/${PHONE}),1.35px);}` + gridCss('.ph-custom .cv-grid', PHONE_COLS, pg, pmg, 10);
+    // --w follows the width exactly. On the site --u does too up to a 390 px phone, then grows at half the speed,
+    // and --m (rows under running text) stops there.
+    const w = `calc(100cqw/${PHONE})`;
+    let phone = `.cv>*{--w:${w};--u:${mode === 'site' ? `min(${w},calc(.5px + 50cqw/${PHONE}))` : w};--m:min(${w},1px);--pm:${u(pmg)};}.ph-auto>*{--u:min(${w},1.35px);--w:var(--u);}` + gridCss('.ph-custom .cv-grid', PHONE_COLS, pg, pmg, 10);
     const add = (it, z) => { const c = itemCss(it, z, shared, g, mode); out += c.base; desk += c.desk; phone += c.phone; };
     shared.items.forEach((it, i) => add(it, i + 2000));
     pages.forEach((p) => {
@@ -335,6 +384,15 @@
       }
       out += `${s} .cv-flow{padding-bottom:${u(c.extra * g.rowH)};}`;
       c.items.forEach(add);
+      if (mode !== 'site') return; // the editor keeps even rows, so dragging snaps to them
+      const { flow, pins } = pageItems(content, p);
+      [[flow, '.cv-flow'], [pins, '.cv-pins .cv-grid']].forEach(([list, sel]) => {
+        const d = rowTracks(list, g.rowH, false); const m = rowTracks(list, 10, true);
+        if (d) desk += `${s} ${sel}{${d}}`;
+        if (m) phone += `${s}.ph-custom ${sel}{${m}}`;
+        desk += keepShape(list, g.rowH, false).map((r) => `${s} ${r}`).join('');
+        phone += keepShape(list, 10, true).map((r) => `${s}.ph-custom ${r}`).join('');
+      });
     });
     if (mode === 'desktop') return out + desk;
     if (mode === 'mobile') return out + phone + PHONE_BASE;

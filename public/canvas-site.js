@@ -32,7 +32,7 @@
     var queued = false;
     var move = function () {
       queued = false;
-      var phone = window.innerWidth < 820;
+      var phone = window.innerWidth < 640;
       movers.forEach(function (m) {
         if (phone) { m.el.style.translate = ''; return; }
         var top = m.el.offsetTop + m.el.offsetHeight / 2;
